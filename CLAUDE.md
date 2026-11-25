@@ -30,7 +30,8 @@ descarga dependencias).
 - **Capa de plataforma** (`perfilador/plataforma/{mac,linux}`): `plataforma.actual()` la
   elige por `sys.platform` o por `PERFILADOR_PLATAFORMA=mac|linux`. Cada capa expone
   exactamente `INTERFAZ = (NOMBRE_MENU, sincronizar, quitar, notificar, abrir_carpeta,
-  ejecutable)`. Los llamadores resuelven en el momento (`plataforma.actual().notificar(...)`),
+  ejecutable, desinstalar)` (`desinstalar` es `None` en Linux: el editor solo ofrece «Desinstalar
+  Perfilador…» si la capa lo tiene). Los llamadores resuelven en el momento (`plataforma.actual().notificar(...)`),
   nunca la importan al cargar el módulo, para que los tests puedan sustituirla.
 - **Empaquetado**: `empaquetado/linux/instalar.sh` / `desinstalar.sh` / `perfilador.desktop`;
   `empaquetado/mac/`: `Perfilador.app` con PyInstaller, solo arm64,

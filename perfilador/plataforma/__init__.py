@@ -11,7 +11,7 @@ from types import ModuleType
 
 PLATAFORMAS = ("mac", "linux")
 INTERFAZ = ("NOMBRE_MENU", "sincronizar", "quitar", "notificar", "abrir_carpeta",
-            "ejecutable")
+            "ejecutable", "desinstalar")
 
 
 def nombre() -> str:

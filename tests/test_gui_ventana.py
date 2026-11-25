@@ -338,3 +338,92 @@ def test_app_empaquetada_sincroniza_en_cada_arranque(qtbot, monkeypatch, home):
 def test_sin_empaquetar_no_sincroniza_al_arrancar_si_hay_perfiles(ventana, qtbot, home):
     qtbot.wait(50)
     assert not _acciones(home).exists()
+
+
+# --- desinstalar (solo la capa Mac lo ofrece) --------------------------------------------
+def _textos_menu(v):
+    return [a.text() for m in v.menuBar().actions() for a in m.menu().actions()]
+
+
+def test_en_linux_no_hay_opcion_de_desinstalar(ventana):
+    assert "Desinstalar Perfilador…" not in _textos_menu(ventana)
+
+
+@pytest.fixture
+def ventana_mac(qtbot, monkeypatch):
+    monkeypatch.setenv("PERFILADOR_PLATAFORMA", "mac")
+    perfiles.guardar(Perfil("a"))
+    v = VentanaPrincipal()
+    _sin_dialogos(v, monkeypatch)
+    qtbot.addWidget(v)
+    return v
+
+
+def _capa_mac():
+    from perfilador import plataforma
+    return plataforma.actual()
+
+
+def test_en_mac_hay_opcion_de_desinstalar(ventana_mac):
+    assert "Desinstalar Perfilador…" in _textos_menu(ventana_mac)
+
+
+def test_cancelar_desinstalar_no_toca_nada(ventana_mac, monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(_capa_mac(), "desinstalar", lambda b: llamadas.append(b) or [])
+    monkeypatch.setattr(ventana_mac, "_preguntar_desinstalar", lambda: None)
+    ventana_mac.desinstalar()
+    ventana_mac.show()
+    ventana_mac.desinstalar()
+    assert llamadas == []
+    assert ventana_mac.isVisible()
+
+
+@pytest.mark.parametrize("borrar", [False, True])
+def test_aceptar_desinstala_informa_y_cierra_sin_preguntar(ventana_mac, monkeypatch, qtbot,
+                                                           borrar):
+    llamadas, informes, preguntas = [], [], []
+    monkeypatch.setattr(_capa_mac(), "desinstalar",
+                        lambda b: llamadas.append(b) or ["Acciones rápidas quitadas."])
+    monkeypatch.setattr(ventana_mac, "_preguntar_desinstalar", lambda: borrar)
+    monkeypatch.setattr(ventana_mac, "_informar", informes.append)
+    monkeypatch.setattr(ventana_mac, "_preguntar_descartar",
+                        lambda: preguntas.append(1) or "guardar")
+    ventana_mac.show()
+    ventana_mac.formulario.cambiado.emit()          # cambios sin guardar
+    ventana_mac.desinstalar()
+    assert llamadas == [borrar]
+    assert informes == ["Acciones rápidas quitadas."]
+    assert preguntas == []                           # no ofrece guardar (recrearía perfiles)
+    assert not ventana_mac.isVisible()
+
+
+def test_error_al_desinstalar_avisa_y_no_cierra(ventana_mac, monkeypatch):
+    def roto(b):
+        raise PermissionError("sin permiso")
+    avisos = []
+    monkeypatch.setattr(_capa_mac(), "desinstalar", roto)
+    monkeypatch.setattr(ventana_mac, "_preguntar_desinstalar", lambda: False)
+    monkeypatch.setattr(ventana_mac, "_avisar", avisos.append)
+    ventana_mac.show()
+    ventana_mac.desinstalar()
+    assert avisos == ["No se pudo terminar la desinstalación: sin permiso"]
+    assert ventana_mac.isVisible()
+
+
+@pytest.mark.parametrize("boton, marcar, esperado", [
+    ("Desinstalar", False, False), ("Desinstalar", True, True),
+    ("Cancelar", True, None)])
+def test_dialogo_de_desinstalar(ventana_mac, monkeypatch, boton, marcar, esperado):
+    from PySide6.QtWidgets import QMessageBox
+
+    def exec_falso(caja):
+        assert "no va a la Papelera" in caja.informativeText()
+        assert caja.defaultButton().text() == "Cancelar"
+        assert caja.checkBox().text() == "Borrar también mis perfiles"
+        assert not caja.checkBox().isChecked()
+        caja.checkBox().setChecked(marcar)
+        next(b for b in caja.buttons() if b.text() == boton).click()
+        return 0
+    monkeypatch.setattr(QMessageBox, "exec", exec_falso)
+    assert ventana_mac._preguntar_desinstalar() is esperado

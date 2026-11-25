@@ -13,3 +13,10 @@ Perfilador para macOS (Apple Silicon)
 
 No abras Perfilador directamente desde esta ventana: tiene que estar en Aplicaciones para
 que las Acciones rápidas funcionen.
+
+Desinstalar
+-----------
+Abre Perfilador y elige en la barra de menús Finder → «Desinstalar Perfilador…». Quita las
+Acciones rápidas y borra la app de forma definitiva; si marcas «Borrar también mis perfiles»,
+borra también tus perfiles. Arrastrar la app a la Papelera no basta: las Acciones rápidas
+seguirían en el menú de Finder.

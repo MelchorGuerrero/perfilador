@@ -18,3 +18,6 @@ Lo que la CI no puede ver. Hazlo con el `.dmg` recién descargado, en un Mac con
        ofrece «Abrir carpeta».
 8. [ ] Renombrar y borrar un perfil en el editor actualiza las Acciones rápidas.
 9. [ ] Lote grande (100+ imágenes): la ventana de progreso avanza y «Cancelar» lo detiene.
+10. [ ] El último: en el editor, Finder → «Desinstalar Perfilador…» con la casilla de perfiles
+        marcada. Desaparecen las Acciones rápidas del menú de Finder, Perfilador.app de
+        Aplicaciones y la carpeta `~/Library/Application Support/Perfilador`, y la app se cierra.

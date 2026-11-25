@@ -80,6 +80,33 @@ Arranque: el editor crea `cliente1` y sincroniza cuando no hay perfiles. Además
 empaquetada sincroniza en cada arranque (diferido con `QTimer.singleShot(0, …)`), porque la app
 pudo abrirse antes desde el `.dmg` y luego moverse a Aplicaciones.
 
+### 5.1 Desinstalar desde la app (solo macOS)
+
+En el menú *Finder* del editor, tras un separador: **«Desinstalar Perfilador…»**. Solo aparece
+si la capa ofrece `desinstalar` (en Linux vale `None`; allí sigue `desinstalar.sh`).
+
+Confirmación (`QMessageBox` de aviso): «¿Desinstalar Perfilador?» con el texto «Se quitarán las
+Acciones rápidas y se borrará Perfilador.app de forma definitiva (no va a la Papelera). Esto no
+se puede deshacer.», la casilla «Borrar también mis perfiles» (desmarcada) y los botones
+«Desinstalar» / «Cancelar».
+
+`plataforma/mac/desinstalacion.py`, `desinstalar(borrar_perfiles: bool) -> list[str]` (líneas para
+mostrar al usuario), en este orden:
+1. `acciones.quitar()`.
+2. Si `borrar_perfiles`: `shutil.rmtree(rutas.raiz())` (perfiles e ICC).
+3. Borra `Perfilador.app` con `shutil.rmtree` **solo** si `bundle_propio()` la encuentra: app
+   empaquetada (`sys.frozen`), `sys.executable` con la forma `<X>/Contents/MacOS/<exe>`, `<X>` se
+   llama exactamente `Perfilador.app` y está dentro de `/Applications` o `~/Applications` (misma
+   regla que `FueraDeAplicaciones`, extraída a `acciones.en_aplicaciones(ruta)`). Si no, la
+   línea de resultado pide eliminarla a mano.
+
+Un `OSError` en cualquier paso se muestra con `_avisar` y la app no se cierra. Si todo va bien
+se muestran las líneas con `_informar` y la ventana se cierra sin preguntar por cambios sin
+guardar (si no, «Guardar» volvería a crear perfiles recién borrados); al cerrarse la última
+ventana termina la app.
+
+La interfaz de plataforma pasa a incluir `desinstalar` en `INTERFAZ`.
+
 ## 6. CI (`.github/workflows/mac.yml`)
 
 Disparo: `push` a `main` y `workflow_dispatch`. Un job en `macos-latest` (arm64):

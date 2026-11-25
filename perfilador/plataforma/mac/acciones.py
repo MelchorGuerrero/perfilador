@@ -25,14 +25,18 @@ class FueraDeAplicaciones(OSError):
     la cuarentena de macOS): las acciones apuntarían a una ruta que desaparece."""
 
 
+def en_aplicaciones(ruta: Path) -> bool:
+    """¿Está `ruta` dentro de /Applications o ~/Applications?"""
+    return any(ruta.is_relative_to(c) for c in (Path("/Applications"),
+                                                Path.home() / "Applications"))
+
+
 def comprobar_ubicacion() -> None:
     """En la app empaquetada, exige estar en /Applications o ~/Applications.
     PERFILADOR_EXEC (pruebas y prueba de humo) y el código sin empaquetar no se comprueban."""
     if os.environ.get("PERFILADOR_EXEC") or not getattr(sys, "frozen", False):
         return
-    exe = Path(sys.executable)
-    if not any(exe.is_relative_to(c) for c in (Path("/Applications"),
-                                               Path.home() / "Applications")):
+    if not en_aplicaciones(Path(sys.executable)):
         raise FueraDeAplicaciones(MENSAJE_FUERA)
 
 

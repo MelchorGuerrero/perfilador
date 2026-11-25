@@ -4,8 +4,9 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QListWidget, QMainWindow, QMessageBox,
-                               QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QListWidget, QMainWindow,
+                               QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout,
+                               QWidget)
 
 from perfilador import color, perfiles, plataforma
 from perfilador.gui.formulario import FormularioPerfil
@@ -76,6 +77,10 @@ class VentanaPrincipal(QMainWindow):
         menu.addAction(f"Reinstalar acciones de {capa.NOMBRE_MENU}",
                        self._sincronizar_acciones)
         menu.addAction(f"Quitar acciones de {capa.NOMBRE_MENU}", self._quitar_acciones)
+        if capa.desinstalar is not None:
+            menu.addSeparator()
+            menu.addAction("Desinstalar Perfilador…", self.desinstalar)
+        self._desinstalada = False
 
         self.lista.currentRowChanged.connect(self._al_elegir_fila)
         self.formulario.cambiado.connect(self._al_editar)
@@ -107,6 +112,25 @@ class VentanaPrincipal(QMainWindow):
     # --- diálogos (se reemplazan en los tests) -------------------------------
     def _confirmar(self, texto: str) -> bool:
         return QMessageBox.question(self, "Perfilador", texto) == QMessageBox.StandardButton.Yes
+
+    def _informar(self, texto: str) -> None:
+        QMessageBox.information(self, "Perfilador", texto)
+
+    def _preguntar_desinstalar(self) -> bool | None:
+        """None si se cancela; si no, si hay que borrar también los perfiles."""
+        caja = QMessageBox(self)
+        caja.setIcon(QMessageBox.Icon.Warning)
+        caja.setText("¿Desinstalar Perfilador?")
+        caja.setInformativeText(
+            "Se quitarán las Acciones rápidas y se borrará Perfilador.app de forma definitiva "
+            "(no va a la Papelera). Esto no se puede deshacer.")
+        casilla = QCheckBox("Borrar también mis perfiles")
+        caja.setCheckBox(casilla)
+        desinstalar = caja.addButton("Desinstalar", QMessageBox.ButtonRole.DestructiveRole)
+        cancelar = caja.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        caja.setDefaultButton(cancelar)
+        caja.exec()
+        return casilla.isChecked() if caja.clickedButton() is desinstalar else None
 
     def _preguntar_descartar(self) -> str:
         """«guardar», «descartar» o «cancelar»."""
@@ -327,8 +351,23 @@ class VentanaPrincipal(QMainWindow):
         self._sincronizar_acciones()
         self._recargar_lista(elegir=p.nombre)
 
+    def desinstalar(self) -> None:
+        """Quita acciones, perfiles (si se pide) y la app; luego cierra sin preguntar nada,
+        porque «Guardar» volvería a crear los perfiles recién borrados."""
+        borrar_perfiles = self._preguntar_desinstalar()
+        if borrar_perfiles is None:
+            return
+        try:
+            hecho = plataforma.actual().desinstalar(borrar_perfiles)
+        except OSError as e:
+            self._avisar(f"No se pudo terminar la desinstalación: {e}")
+            return
+        self._informar("\n".join(hecho))
+        self._desinstalada = True
+        self.close()
+
     def closeEvent(self, e):
-        if self._puede_salir_del_actual():
+        if self._desinstalada or self._puede_salir_del_actual():
             e.accept()
         else:
             e.ignore()

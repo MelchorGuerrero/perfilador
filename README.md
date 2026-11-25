@@ -30,6 +30,10 @@ Actions (`gh run download --name Perfilador-mac-arm64`), ábrelo y arrastra Perf
 Aplicaciones. La primera vez: clic derecho → Abrir (la app no está notarizada). Al abrirse
 instala las Acciones rápidas de Finder. Construcción y detalles: `empaquetado/mac/LEEME.md`.
 
+Para desinstalar: en la app, menú *Finder* → *Desinstalar Perfilador…*. Quita las Acciones
+rápidas y borra la app de forma definitiva (y los perfiles, si se marca la casilla). Arrastrar
+la app a la Papelera no basta: las Acciones rápidas seguirían en `~/Library/Services`.
+
 ## Estructura
 
 - `perfilador/` — motor, perfiles, CLI y editor (comunes).
