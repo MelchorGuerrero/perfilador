@@ -267,3 +267,42 @@ def test_abrir_carpeta_usa_xdg_open_y_tolera_fallos(monkeypatch, tmp_path):
         raise FileNotFoundError()
     monkeypatch.setattr(sistema.subprocess, "Popen", falla)
     sistema.abrir_carpeta(tmp_path)
+
+
+EXE_RARO = "/opt/a\\b c%d/perfilador"
+
+
+def test_ejecutable_con_barra_espacio_y_porcentaje(carpeta, monkeypatch):
+    monkeypatch.setenv("PERFILADOR_EXEC", EXE_RARO)
+    acciones.sincronizar([Perfil("a")])
+    assert _argv(carpeta / "perfilador-a.nemo_action", ["/x.jpg"])[0] == EXE_RARO
+    assert _argv(carpeta / "perfilador-elegir.nemo_action", ["/x.jpg"])[0] == EXE_RARO
+
+
+@pytest.mark.skipif(not _hay_glib(), reason="sin python3-gi en /usr/bin/python3")
+def test_ejecutable_raro_con_glib_de_verdad(carpeta, monkeypatch):
+    monkeypatch.setenv("PERFILADOR_EXEC", EXE_RARO)
+    acciones.sincronizar([Perfil("a")])
+    for archivo in ("perfilador-a.nemo_action", "perfilador-elegir.nemo_action"):
+        r = subprocess.run(["/usr/bin/python3", "-I", "-c", _GLIB,
+                            str(carpeta / archivo), "/x.jpg"],
+                           capture_output=True, text=True, timeout=30)
+        assert r.returncode == 0, r.stderr
+        assert json.loads(r.stdout)["argv"][0] == EXE_RARO
+
+
+def test_nombres_archivo_unicos_con_colisiones_residuales():
+    nombres = ["elegir", f"elegir-{_h('elegir')}", "!!!", _h("!!!")]
+    r = acciones.nombres_archivo(nombres)
+    assert len(set(r.values())) == len(nombres)
+    assert acciones.ARCHIVO_ELEGIR not in r.values()
+    assert r["elegir"] == f"perfilador-elegir-{_h('elegir')}.nemo_action"
+    assert r["!!!"] == f"perfilador-{_h('!!!')}.nemo_action"
+
+
+def test_ajena_que_bloquea_avisa(carpeta, capsys):
+    carpeta.mkdir(parents=True)
+    (carpeta / "perfilador-cliente1.nemo_action").write_text("[Nemo Action]\n", encoding="utf-8")
+    acciones.sincronizar([Perfil("cliente1")])
+    err = capsys.readouterr().err
+    assert "perfilador-cliente1.nemo_action" in err and "de otro programa" in err

@@ -71,8 +71,8 @@ def comando(nombre_perfil: str | None) -> str:
     return f"{_valor(orden)} %F"
 
 
-def _sufijo(nombre: str) -> str:
-    return hashlib.sha1(nombre.encode("utf-8")).hexdigest()[:6]
+def _sufijo(nombre: str, largo: int = 6) -> str:
+    return hashlib.sha1(nombre.encode("utf-8")).hexdigest()[:largo]
 
 
 def _id(nombre: str) -> str:
@@ -81,16 +81,24 @@ def _id(nombre: str) -> str:
 
 def nombres_archivo(nombres: list[str]) -> dict[str, str]:
     """Nombre de perfil → nombre de archivo .nemo_action, sin choques entre ellos ni
-    con el archivo genérico."""
+    con el archivo genérico. Si el nombre calculado ya está tomado, se alarga el hash."""
     ids = {n: _id(n) for n in nombres}
     repetidos = Counter(ids.values())
+    usados = {ARCHIVO_ELEGIR}
     salida = {}
     for n, i in ids.items():
         if not i:
-            i = _sufijo(n)
+            candidatos = [_sufijo(n), _sufijo(n, 12), _sufijo(n, 40)]
         elif i == "elegir" or repetidos[i] > 1:
-            i = f"{i}-{_sufijo(n)}"
-        salida[n] = f"{arbol.PREFIJO}{i}.nemo_action"
+            candidatos = [f"{i}-{_sufijo(n)}", f"{i}-{_sufijo(n, 12)}",
+                          f"{i}-{_sufijo(n, 40)}"]
+        else:
+            candidatos = [i, f"{i}-{_sufijo(n)}", f"{i}-{_sufijo(n, 12)}",
+                          f"{i}-{_sufijo(n, 40)}"]
+        archivo = next(f"{arbol.PREFIJO}{c}.nemo_action" for c in candidatos
+                       if f"{arbol.PREFIJO}{c}.nemo_action" not in usados)
+        usados.add(archivo)
+        salida[n] = archivo
     return salida
 
 
@@ -131,6 +139,11 @@ def _escribir(carpeta: Path, archivo: str, contenido: str) -> Path | None:
     return destino
 
 
+def _avisar_ajeno(archivo: str) -> None:
+    print(f"perfilador: {archivo} es de otro programa y no se modificó; "
+          "esa acción no aparecerá en el menú de Nemo", file=sys.stderr)
+
+
 def sincronizar(perfiles) -> list[Path]:
     """Deja exactamente las acciones de los perfiles con mostrar_en_finder (por nombre)
     más «Elegir…», y el submenú con ellas en ese orden. Idempotente."""
@@ -148,10 +161,14 @@ def sincronizar(perfiles) -> list[Path]:
                                      comando(p.nombre)))
         if hecho:
             escritas.append(hecho)
+        else:
+            _avisar_ajeno(archivos[p.nombre])
     hecho = _escribir(carpeta, ARCHIVO_ELEGIR,
                       _contenido("Elegir…", "Elegir el perfil y transformar", comando(None)))
     if hecho:
         escritas.append(hecho)
+    else:
+        _avisar_ajeno(ARCHIVO_ELEGIR)
     ruta = archivo_arbol()
     if not arbol.actualizar(ruta, [p.name for p in escritas]):
         print(f"perfilador: {ruta} no es válido; las acciones de Perfilador aparecerán "
