@@ -27,3 +27,4 @@ include = ["perfilador*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
+markers = ["instalador: instala de verdad en un HOME temporal (descarga dependencias)"]

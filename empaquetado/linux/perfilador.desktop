@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Perfilador
+GenericName=Perfiles de exportación de imágenes
+Comment=Crear y editar perfiles para transformar imágenes
+Exec="@EXEC@" editor
+Icon=image-x-generic
+Terminal=false
+Categories=Graphics;Photography;
+StartupNotify=true
