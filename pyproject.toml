@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "perfilador"
 version = "0.1.0"
-description = "Perfiles de exportación de imágenes con integración en Finder"
+description = "Perfiles de exportación de imágenes con integración en Finder y Nemo"
 requires-python = ">=3.12"
 dependencies = [
     "pillow>=11",

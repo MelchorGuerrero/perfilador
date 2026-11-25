@@ -1,10 +1,34 @@
 # Perfilador
 
 Perfiles de exportación de imágenes (formato, tamaño, DPI, perfil de color, encuadre,
-calidad y metadatos). En macOS, clic derecho en Finder → *Acciones rápidas* →
-«Perfilador: <perfil>» transforma las imágenes o carpetas seleccionadas a una carpeta nueva.
+calidad y metadatos). En macOS, clic derecho en Finder → *Acciones rápidas* → «Perfilador: <perfil>».
+En Linux Mint (Nemo), clic derecho → *Perfilador ▸ <perfil>*. Transforma las imágenes o carpetas
+seleccionadas a una carpeta nueva.
 
 Diseño: `docs/superpowers/specs/2026-11-18-perfilador-design.md`.
+Versiones Mac y Linux: `docs/superpowers/specs/2026-11-25-plataformas-design.md`.
+
+## Instalar en Linux Mint
+
+    empaquetado/linux/instalar.sh
+
+Crea su propio entorno en `~/.local/share/perfilador/`, la orden `~/.local/bin/perfilador`,
+la entrada *Perfilador* en el menú de aplicaciones (Gráficos) y el submenú *Perfilador ▸*
+en el clic derecho de Nemo. El repositorio puede moverse o borrarse después. Volver a
+ejecutarlo actualiza la instalación. Para quitarlo: `empaquetado/linux/desinstalar.sh`
+(los perfiles se conservan; `--borrar-perfiles` también los borra).
+
+En el editor, la casilla «Mostrar en el menú de clic derecho» decide qué perfiles salen en
+el submenú, y el menú *Nemo* permite reinstalar o quitar las acciones. Si ya tenías
+`~/.config/nemo/actions-tree.json`, la primera vez se guarda una copia en
+`actions-tree.json.antes-de-perfilador`.
+
+## Estructura
+
+- `perfilador/` — motor, perfiles, CLI y editor (comunes).
+- `perfilador/plataforma/mac/` — Acciones rápidas de Finder y notificaciones de macOS.
+- `perfilador/plataforma/linux/` — acciones de Nemo y notificaciones con `notify-send`.
+- `empaquetado/linux/` — instalador de usuario; `empaquetado/mac/` — Fase 2.
 
 ## Desarrollo (Linux o macOS)
 
@@ -16,6 +40,7 @@ Diseño: `docs/superpowers/specs/2026-11-18-perfilador-design.md`.
 
     .venv/bin/perfilador                     # abre el editor de perfiles
     .venv/bin/perfilador perfiles            # lista los perfiles
+    .venv/bin/perfilador acciones instalar     # instala el menú de clic derecho (Finder o Nemo)
     .venv/bin/perfilador procesar --perfil cliente1 Fotos/ foto.jpg
 
 - Archivos sueltos de `X/` → `X/cliente1/`.
@@ -33,3 +58,4 @@ Datos: `~/.config/perfilador/` en Linux y `~/Library/Application Support/Perfila
 - Los RAW no llevan EXIF a la salida.
 - En macOS, el «spawn» de procesos dentro de la app empaquetada queda pendiente para la Fase 2.
 - La Fase 2 (empaquetado `.app`, instalación de las Acciones rápidas en Finder) se hace en un Mac.
+- En Linux, el submenú de Nemo usa `actions-tree.json`; si ese archivo está dañado, las acciones de Perfilador aparecen sueltas en el menú.
