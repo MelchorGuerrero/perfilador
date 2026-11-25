@@ -100,7 +100,7 @@ def transformar(perfil: Perfil, a: Abierta) -> Image.Image:
     if plan.recorte:
         img = img.crop(plan.recorte)
     if plan.lienzo:
-        lienzo = Image.new(img.mode, plan.lienzo, relleno + ((0,) if img.mode == "RGBA" else ()))
+        lienzo = Image.new(img.mode, plan.lienzo, relleno + ((255,) if img.mode == "RGBA" else ()))
         lienzo.paste(img, plan.pegar_en)
         img = lienzo
     destino_cmyk = color.espacio(perfil.icc) == "CMYK"

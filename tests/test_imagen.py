@@ -158,3 +158,12 @@ def test_vista_previa(tmp_path):
     assert v.marco == (50, 0, 250, 200)
     assert v.resultado.size == (300, 300)
     assert v.bytes_estimados > 0
+
+
+def test_encajar_rgba_pinta_el_relleno_opaco(tmp_path):
+    src = foto(tmp_path / "a.png", (300, 100), modo="RGBA", color=(0, 0, 0, 0))
+    p = Perfil("p", formato="png", encuadre="encajar", ancho=300, alto=300, relleno="#FFFFFF")
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.png"))
+    assert out.mode == "RGBA"
+    assert out.getpixel((150, 10)) == (255, 255, 255, 255)
+    assert out.getpixel((150, 150))[3] == 0

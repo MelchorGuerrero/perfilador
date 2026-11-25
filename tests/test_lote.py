@@ -96,3 +96,33 @@ def test_sin_imagenes_no_crea_carpetas(tmp_path):
     r = lote.procesar(P, [tmp_path / "F" / "x.txt"], trabajadores=1)
     assert r.total == 0 and r.carpetas == []
     assert sorted(p.name for p in (tmp_path / "F").iterdir()) == ["x.txt"]
+
+
+def _trabajo_que_muere(perfil, origen, destino):
+    """Módulo de nivel (importable con spawn): mata el proceso con una imagen concreta."""
+    import os
+    if origen.name == "muere.png":
+        os._exit(1)
+    return lote._trabajo(perfil, origen, destino)
+
+
+def test_proceso_de_trabajo_muerto_no_aborta_el_lote(tmp_path, monkeypatch):
+    rutas = [foto(tmp_path / "F" / f"{i}.png") for i in range(3)]
+    rutas.append(foto(tmp_path / "F" / "muere.png"))
+    monkeypatch.setattr(lote, "_trabajo", _trabajo_que_muere)
+    r = lote.procesar(P, rutas, trabajadores=2)
+    assert r.total == 4 and r.errores
+    assert r.correctas + len(r.errores) == 4
+    assert "falló" in r.errores[0][1]
+    assert (tmp_path / "F" / "cliente1" / "errores.txt").exists()
+
+
+def test_cancelar_en_paralelo(tmp_path):
+    rutas = [foto(tmp_path / "F" / f"{i}.png") for i in range(8)]
+    vistos = []
+    r = lote.procesar(P, rutas, progreso=lambda h, t, ruta: vistos.append(h),
+                      cancelado=lambda: len(vistos) >= 1, trabajadores=2)
+    assert r.cancelado
+    assert r.correctas + len(r.errores) < r.total
+    salida = tmp_path / "F" / "cliente1"
+    assert len([p for p in salida.iterdir() if p.suffix == ".jpg"]) == r.correctas

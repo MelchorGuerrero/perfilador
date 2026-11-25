@@ -4,6 +4,7 @@ import multiprocessing
 import os
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -138,17 +139,37 @@ def procesar(perfil: Perfil, entradas: list[Path], progreso: Progreso | None = N
         contexto = multiprocessing.get_context("spawn")
         with ProcessPoolExecutor(max_workers=n, mp_context=contexto) as pool:
             pendientes = {pool.submit(_trabajo, perfil, t.origen, t.destino): t for t in tareas}
-            while pendientes:
+            def resultado(fut) -> tuple[str | None, bool]:
+                """(error, pool_roto): un fallo del proceso de trabajo es un error de la imagen."""
+                try:
+                    return fut.result(), False
+                except BrokenProcessPool as e:
+                    return f"El proceso de trabajo falló: {e}", True
+                except Exception as e:  # noqa: BLE001
+                    return f"El proceso de trabajo falló: {e}", False
+
+            roto = False
+            while pendientes and not roto:
                 listos, _ = wait(pendientes, timeout=0.2, return_when=FIRST_COMPLETED)
                 for fut in listos:
-                    registrar(pendientes.pop(fut), fut.result())
+                    error, roto_ahora = resultado(fut)
+                    roto = roto or roto_ahora
+                    registrar(pendientes.pop(fut), error)
+                if roto:
+                    break
                 if cancelado and cancelado():
                     resumen.cancelado = True
                     for fut in pendientes:
                         fut.cancel()
                     for fut, t in list(pendientes.items()):
+                        del pendientes[fut]
                         if not fut.cancelled():
-                            registrar(t, fut.result())
+                            error, roto_ahora = resultado(fut)
+                            roto = roto or roto_ahora
+                            registrar(t, error)
                     break
+            if roto:
+                for fut, t in list(pendientes.items()):
+                    registrar(t, "El proceso de trabajo falló: el grupo de procesos se interrumpió")
     _escribir_errores(resumen, tareas)
     return resumen
