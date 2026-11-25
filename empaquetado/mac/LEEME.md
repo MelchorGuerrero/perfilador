@@ -6,7 +6,7 @@
 ## Por CI (lo normal)
 
 Cada push a `main` (o «Run workflow» en la pestaña Actions) ejecuta `.github/workflows/mac.yml`
-en `macos-14`: tests, `construir.sh`, `humo.sh` y sube el `.dmg` como artefacto
+en `macos-latest` (arm64): tests, `construir.sh`, `humo.sh` y sube el `.dmg` como artefacto
 `Perfilador-mac-arm64` (30 días). Para bajarlo:
 
     gh run download --name Perfilador-mac-arm64

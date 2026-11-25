@@ -9,7 +9,7 @@ Entregar `Perfilador.app` en un `.dmg` que otra persona instala en su Mac arrast
 Aplicaciones, sin Python ni terminal. Las Acciones rápidas de Finder se instalan al abrir la app.
 
 - No hay Mac de desarrollo: la app se construye y se prueba automáticamente en **GitHub
-  Actions** (`macos-14`). La verificación de Finder, notificaciones y Gatekeeper es manual y la
+  Actions** (`macos-latest`, arm64). La verificación de Finder, notificaciones y Gatekeeper es manual y la
   hace quien recibe la app.
 - **Solo Apple Silicon (arm64).** No se hace binario universal: rawpy y pillow-heif no publican
   wheels `universal2`.
@@ -82,7 +82,7 @@ pudo abrirse antes desde el `.dmg` y luego moverse a Aplicaciones.
 
 ## 6. CI (`.github/workflows/mac.yml`)
 
-Disparo: `push` a `main` y `workflow_dispatch`. Un job en `macos-14`:
+Disparo: `push` a `main` y `workflow_dispatch`. Un job en `macos-latest` (arm64):
 
 1. `actions/setup-python` 3.12; `pip install -e '.[dev]'`.
 2. `QT_QPA_PLATFORM=offscreen python -m pytest -q -W error -rs`. Los tests que dependen de Linux

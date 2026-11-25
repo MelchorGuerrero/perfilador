@@ -100,7 +100,7 @@ WORKFLOW = REPO / ".github" / "workflows" / "mac.yml"
 
 def test_workflow_prueba_construye_y_publica():
     texto = WORKFLOW.read_text(encoding="utf-8")
-    for trozo in ("runs-on: macos-14", "python-version: \"3.12\"",
+    for trozo in ("runs-on: macos-latest", "python-version: \"3.12\"",
                   "python -m pytest -q -W error -rs",
                   "bash empaquetado/mac/construir.sh",
                   "bash empaquetado/mac/humo.sh dist/Perfilador.app",

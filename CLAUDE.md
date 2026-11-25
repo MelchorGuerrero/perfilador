@@ -34,7 +34,7 @@ descarga dependencias).
   nunca la importan al cargar el módulo, para que los tests puedan sustituirla.
 - **Empaquetado**: `empaquetado/linux/instalar.sh` / `desinstalar.sh` / `perfilador.desktop`;
   `empaquetado/mac/`: `Perfilador.app` con PyInstaller, solo arm64,
-  firma ad hoc; se construye en GitHub Actions (`.github/workflows/mac.yml`, `macos-14`) porque
+  firma ad hoc; se construye en GitHub Actions (`.github/workflows/mac.yml`, `macos-latest`, arm64) porque
   no hay Mac. El ejecutable interno se llama `perfilador` para coincidir con la ruta de las
   Acciones rápidas; no lo renombres. En la app empaquetada, `sincronizar` exige estar en
   Aplicaciones (`FueraDeAplicaciones`).
