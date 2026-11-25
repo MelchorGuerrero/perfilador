@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -13,6 +14,9 @@ LINUX = REPO / "empaquetado" / "linux"
 INSTALAR = LINUX / "instalar.sh"
 DESINSTALAR = LINUX / "desinstalar.sh"
 DESKTOP = LINUX / "perfilador.desktop"
+
+pytestmark = pytest.mark.skipif(sys.platform == "darwin",
+                                reason="instalador de Linux (bash y rutas XDG de Linux)")
 
 
 def _entorno(casa: Path) -> dict:

@@ -93,3 +93,20 @@ def test_entrada_llama_a_main(monkeypatch):
 def test_leeme_del_dmg_explica_la_primera_apertura():
     texto = (MAC / "LEEME-dmg.txt").read_text(encoding="utf-8")
     assert "Aplicaciones" in texto and "Abrir" in texto
+
+
+WORKFLOW = REPO / ".github" / "workflows" / "mac.yml"
+
+
+def test_workflow_prueba_construye_y_publica():
+    texto = WORKFLOW.read_text(encoding="utf-8")
+    for trozo in ("runs-on: macos-14", "python-version: \"3.12\"",
+                  "python -m pytest -q -W error -rs",
+                  "bash empaquetado/mac/construir.sh",
+                  "bash empaquetado/mac/humo.sh dist/Perfilador.app",
+                  "actions/upload-artifact", "dist/Perfilador-*-arm64.dmg"):
+        assert trozo in texto
+    # orden: tests → construir → humo → publicar
+    posiciones = [texto.index(t) for t in ("pytest", "construir.sh", "humo.sh",
+                                           "upload-artifact")]
+    assert posiciones == sorted(posiciones)

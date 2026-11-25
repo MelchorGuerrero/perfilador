@@ -1,0 +1,39 @@
+# archivo: .github/workflows/mac.yml
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  app:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias
+        run: python -m pip install -e '.[dev]'
+
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q -W error -rs
+
+      - name: Construir Perfilador.app y el .dmg
+        run: PYTHON="$(command -v python)" bash empaquetado/mac/construir.sh
+
+      - name: Prueba de humo
+        run: PYTHON="$(command -v python)" bash empaquetado/mac/humo.sh dist/Perfilador.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Perfilador-mac-arm64
+          path: dist/Perfilador-*-arm64.dmg
+          retention-days: 30
+          if-no-files-found: error
