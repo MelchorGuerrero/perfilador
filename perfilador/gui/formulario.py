@@ -304,7 +304,7 @@ class FormularioPerfil(QWidget):
             return
         try:
             nombre = color.importar_icc(ruta)
-        except color.ColorError as e:
+        except (color.ColorError, OSError) as e:
             self.errores["icc"].setText(str(e))
             self.errores["icc"].setVisible(True)
             return

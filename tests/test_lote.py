@@ -126,3 +126,24 @@ def test_cancelar_en_paralelo(tmp_path):
     assert r.correctas + len(r.errores) < r.total
     salida = tmp_path / "F" / "cliente1"
     assert len([p for p in salida.iterdir() if p.suffix == ".jpg"]) == r.correctas
+
+
+def test_carpeta_de_salida_no_creable_no_lanza(tmp_path):
+    import os
+    import pytest
+    if os.geteuid() == 0:
+        pytest.skip("root ignora los permisos")
+    from imagenes import foto
+    from perfilador import lote
+    from perfilador.perfiles import Perfil
+    padre = tmp_path / "ro"
+    a = foto(padre / "a.png")
+    b = foto(padre / "b.png")
+    padre.chmod(0o555)
+    try:
+        r = lote.procesar(Perfil("p", ancho=20, alto=20), [a, b], trabajadores=1)
+    finally:
+        padre.chmod(0o755)
+    assert r.total == 2 and r.correctas == 0 and r.carpetas == []
+    assert len(r.errores) == 2
+    assert all(m.startswith("No se pudo crear la carpeta de salida") for _, m in r.errores)

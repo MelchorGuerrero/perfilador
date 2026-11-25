@@ -22,12 +22,12 @@ def test_sincronizar_crea_acciones(tmp_path, monkeypatch):
     doc = _leer(wf, "document.wflow")
     cmd = doc["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
     assert cmd == ('/Apps/Perfilador.app/Contents/MacOS/perfilador procesar --gui '
-                   '--perfil cliente1 "$@"')
+                   '--perfil=cliente1 "$@"')
     assert doc["workflowMetaData"]["workflowTypeIdentifier"] == "com.apple.Automator.servicesMenu"
 
 
 def test_nombre_con_espacios_se_entrecomilla():
-    assert "--perfil 'cliente 1'" in acciones.comando("cliente 1")
+    assert "--perfil='cliente 1'" in acciones.comando("cliente 1")
 
 
 def test_sincronizar_borra_las_que_sobran_y_respeta_ajenas(tmp_path):
@@ -109,3 +109,27 @@ def test_abrir_carpeta_tolera_fallos(monkeypatch, tmp_path):
         raise FileNotFoundError()
     monkeypatch.setattr(sistema.subprocess, "Popen", falla)
     sistema.abrir_carpeta(tmp_path)
+
+
+def test_comando_con_comilla_simple_ida_y_vuelta(monkeypatch):
+    import shlex
+    monkeypatch.setenv("PERFILADOR_EXEC", "/x/perfilador")
+    partes = shlex.split(acciones.comando("o'brien"))
+    assert partes[0] == "/x/perfilador"
+    assert [p for p in partes if p.startswith("--perfil=")] == ["--perfil=o'brien"]
+
+
+def test_comando_nombre_con_guion_inicial(monkeypatch):
+    import shlex
+    monkeypatch.setenv("PERFILADOR_EXEC", "/x/perfilador")
+    assert "--perfil=-web" in shlex.split(acciones.comando("-web"))
+
+
+def test_ejecutable_orden(monkeypatch):
+    monkeypatch.delenv("PERFILADOR_EXEC", raising=False)
+    assert acciones.ejecutable() == acciones.EJECUTABLE_POR_DEFECTO
+    monkeypatch.setattr(acciones.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(acciones.sys, "executable", "/App/Contents/MacOS/perfilador")
+    assert acciones.ejecutable() == "/App/Contents/MacOS/perfilador"
+    monkeypatch.setenv("PERFILADOR_EXEC", "/otro")
+    assert acciones.ejecutable() == "/otro"

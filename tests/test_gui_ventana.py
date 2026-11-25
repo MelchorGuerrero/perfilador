@@ -241,3 +241,33 @@ def test_importar_invalido_deja_estado_coherente(ventana, monkeypatch, tmp_path)
         ventana.lista.currentItem().text().removeprefix(MARCA)
     assert ventana.formulario.dpi.value() == 72   # el formulario se recargó del disco
     assert not ventana.sucio()
+
+
+def test_duplicar_con_json_invalido_avisa_y_conserva_estado(ventana, monkeypatch):
+    import json
+    from perfilador import rutas
+    ruta = rutas.perfiles_dir() / "a.json"
+    d = json.loads(ruta.read_text())
+    d["dpi"] = 0
+    ruta.write_text(json.dumps(d))
+    avisos = []
+    monkeypatch.setattr(ventana, "_avisar", avisos.append)
+    ventana.duplicar()
+    assert len(avisos) == 1
+    assert ventana._actual == "a" and ventana._guardado is not None
+    assert ventana.formulario.perfil().nombre == "a"
+
+
+def test_sincronizar_acciones_oserror_no_impide_guardar(ventana, monkeypatch):
+    from perfilador.gui import ventana as modulo
+    avisos = []
+    monkeypatch.setattr(ventana, "_avisar", avisos.append)
+
+    def roto(_):
+        raise OSError("sin permiso")
+
+    monkeypatch.setattr(modulo.acciones, "sincronizar", roto)
+    ventana.formulario.dpi.setValue(300)
+    assert ventana.guardar() is True
+    assert perfiles.cargar("a").dpi == 300
+    assert len(avisos) == 1 and "sin permiso" in avisos[0]

@@ -64,6 +64,8 @@ def validar_nombre(nombre: str) -> str | None:
         return "El nombre no puede estar vacío"
     if nombre != nombre.strip() or nombre.startswith("."):
         return "El nombre no puede empezar con punto ni tener espacios en los extremos"
+    if nombre.startswith("-"):
+        return "El nombre no puede empezar con guion"
     if _NOMBRE_INVALIDO.search(nombre):
         return "El nombre no puede contener / : \\"
     if len(nombre) > 64:
@@ -260,10 +262,14 @@ def exportar(nombre: str, destino: Path) -> None:
     """JSON del perfil con su ICC embebido (base64) para compartirlo."""
     p = cargar(nombre)
     datos = a_dict(p)
-    if p.icc != color.SRGB:
-        datos["icc_embebido"] = {"nombre": p.icc,
-                                 "datos": base64.b64encode(color.bytes_icc(p.icc)).decode()}
-    Path(destino).write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        if p.icc != color.SRGB:
+            crudo = (rutas.icc_dir() / p.icc).read_bytes()
+            datos["icc_embebido"] = {"nombre": p.icc, "datos": base64.b64encode(crudo).decode()}
+        Path(destino).write_text(json.dumps(datos, ensure_ascii=False, indent=2),
+                                 encoding="utf-8")
+    except (color.ColorError, OSError) as e:
+        raise PerfilError(f"No se pudo exportar «{nombre}»: {e}") from e
 
 
 def leer_exportado(ruta: Path) -> Perfil:
@@ -284,6 +290,6 @@ def leer_exportado(ruta: Path) -> Perfil:
     if emb is not None:
         try:
             p.icc = color.instalar_icc_bytes(emb["nombre"], base64.b64decode(emb["datos"], validate=True))
-        except (KeyError, TypeError, ValueError, color.ColorError) as e:
+        except (KeyError, TypeError, ValueError, OSError, color.ColorError) as e:
             raise PerfilError(f"El perfil ICC embebido en «{nombre_arch}» no es válido: {e}") from e
     return p

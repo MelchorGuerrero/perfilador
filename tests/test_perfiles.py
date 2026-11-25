@@ -16,7 +16,7 @@ def test_nombre_salida():
     assert Perfil("cliente1", carpeta_salida="entrega").nombre_salida == "entrega"
 
 
-@pytest.mark.parametrize("nombre", ["", " a", ".oculto", "a/b", "a:b", "x" * 65])
+@pytest.mark.parametrize("nombre", ["", " a", ".oculto", "-web", "a/b", "a:b", "x" * 65])
 def test_nombres_invalidos(nombre):
     assert "nombre" in perfiles.validar(Perfil(nombre))
 
@@ -177,3 +177,39 @@ def test_leer_exportado_no_objeto_o_tipos_malos(tmp_path):
     r.write_text('{"nombre": "x", "dpi": null, "version": "a"}')
     with pytest.raises(PerfilError):
         perfiles.leer_exportado(r)
+
+
+def test_validar_nombre_guion_mensaje():
+    assert perfiles.validar_nombre("-web") == "El nombre no puede empezar con guion"
+
+
+def test_exportar_importar_mismo_home_reutiliza_icc(tmp_path, icc_adobe):
+    perfiles.guardar(Perfil("cliente1", icc=icc_adobe))
+    destino = tmp_path / "c.json"
+    perfiles.exportar("cliente1", destino)
+    assert perfiles.leer_exportado(destino).icc == icc_adobe
+    assert color.listar_icc() == [icc_adobe]
+
+
+def test_exportar_icc_faltante_lanza_perfilerror(tmp_path, icc_adobe):
+    perfiles.guardar(Perfil("cliente1", icc=icc_adobe))
+    (rutas.icc_dir() / icc_adobe).unlink()
+    with pytest.raises(PerfilError):
+        perfiles.exportar("cliente1", tmp_path / "c.json")
+
+
+def test_exportar_destino_ilegible_lanza_perfilerror(tmp_path):
+    perfiles.guardar(Perfil("web"))
+    with pytest.raises(PerfilError):
+        perfiles.exportar("web", tmp_path / "no_existe" / "c.json")
+
+
+def test_importar_icc_embebido_con_nombre_peligroso(tmp_path, icc_adobe):
+    perfiles.guardar(Perfil("cliente1", icc=icc_adobe))
+    destino = tmp_path / "c.json"
+    perfiles.exportar("cliente1", destino)
+    d = json.loads(destino.read_text())
+    d["icc_embebido"]["nombre"] = ".."
+    destino.write_text(json.dumps(d))
+    with pytest.raises(PerfilError):
+        perfiles.leer_exportado(destino)

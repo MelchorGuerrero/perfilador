@@ -1,6 +1,8 @@
 # archivo: tests/test_cli.py
 import json
 
+import pytest
+
 from imagenes import foto
 from perfilador import cli, perfiles
 from perfilador.perfiles import Perfil
@@ -48,3 +50,53 @@ def test_listar(capsys):
     perfiles.guardar(Perfil("a"))
     assert cli.main(["perfiles"]) == 0
     assert capsys.readouterr().out.split() == ["a", "b"]
+
+
+def test_perfil_con_guion_inicial_se_parsea(tmp_path, capsys):
+    assert cli.main(["procesar", "--perfil=-x", str(tmp_path)]) == 2
+    err = capsys.readouterr().err
+    assert "expected one argument" not in err
+    assert "-x" in err
+
+
+def test_gui_notifica_error_de_perfil(tmp_path, monkeypatch):
+    from perfilador.mac import sistema
+    avisos = []
+    monkeypatch.setattr(sistema, "notificar", lambda t, m: avisos.append((t, m)))
+    assert cli.main(["procesar", "--gui", "--perfil", "nada", str(tmp_path)]) == 2
+    assert len(avisos) == 1 and avisos[0][0] == "Perfilador" and "nada" in avisos[0][1]
+
+
+def test_sin_gui_no_notifica(tmp_path, monkeypatch):
+    from perfilador.mac import sistema
+    avisos = []
+    monkeypatch.setattr(sistema, "notificar", lambda t, m: avisos.append(m))
+    assert cli.main(["procesar", "--perfil", "nada", str(tmp_path)]) == 2
+    assert avisos == []
+
+
+def test_ruta_gui_llama_procesar_con_gui(tmp_path, monkeypatch):
+    from perfilador.gui import app
+    perfiles.guardar(Perfil("X"))
+    llamadas = []
+    monkeypatch.setattr(app, "procesar_con_gui",
+                        lambda p, r: llamadas.append((p.nombre, r)) or 7)
+    assert cli.main(["procesar", "--gui", "--perfil", "X", str(tmp_path)]) == 7
+    assert llamadas == [("X", [tmp_path])]
+
+
+def test_ruta_elegir(tmp_path, monkeypatch):
+    from perfilador.gui import app
+    monkeypatch.setattr(app, "elegir_y_procesar", lambda r: 5 if r == [tmp_path] else 99)
+    assert cli.main(["elegir", str(tmp_path)]) == 5
+
+
+@pytest.mark.parametrize("argv", [["editor"], []])
+def test_ruta_editor(monkeypatch, argv):
+    from perfilador.gui import app
+    monkeypatch.setattr(app, "abrir_editor", lambda: 4)
+    assert cli.main(argv) == 4
+
+
+def test_help_sale_0(capsys):
+    assert cli.main(["--help"]) == 0

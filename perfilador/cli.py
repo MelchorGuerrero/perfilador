@@ -28,23 +28,34 @@ def _procesar_terminal(perfil, rutas: list[Path]) -> int:
     return SALIDA_ERRORES if r.errores else SALIDA_OK
 
 
-def _cargar_perfil(nombre: str):
+def _cargar_perfil(nombre: str, avisar: bool = False):
+    """Perfil válido o None. Con `avisar` el error también sale como notificación
+    (Finder no muestra stderr)."""
     from perfilador import perfiles
+
+    def fallo(mensaje: str) -> None:
+        print(f"perfilador: {mensaje}", file=sys.stderr)
+        if avisar:
+            from perfilador.mac import sistema
+            sistema.notificar("Perfilador", mensaje)
+
     try:
         p = perfiles.cargar(nombre)
     except perfiles.PerfilError as e:
-        print(f"perfilador: {e}", file=sys.stderr)
+        fallo(str(e))
         return None
     errores = perfiles.validar(p)
     if errores:
         detalle = "; ".join(f"{k}: {v}" for k, v in errores.items())
-        print(f"perfilador: el perfil «{nombre}» no es válido ({detalle})", file=sys.stderr)
+        fallo(f"el perfil «{nombre}» no es válido ({detalle})")
         return None
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    multiprocessing.freeze_support()   # necesario dentro de la app empaquetada (Fase 2)
+    # En macOS esto no hace nada (solo actúa en Windows). El «spawn» dentro de la app
+    # empaquetada con py2app queda por resolver en la Fase 2.
+    multiprocessing.freeze_support()
     ap = argparse.ArgumentParser(prog="perfilador",
                                  description="Transforma imágenes según perfiles.")
     sub = ap.add_subparsers(dest="orden")
@@ -68,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
             print(n)
         return SALIDA_OK
     if args.orden == "procesar":
-        perfil = _cargar_perfil(args.perfil)
+        perfil = _cargar_perfil(args.perfil, avisar=args.gui)
         if perfil is None:
             return SALIDA_USO
         if args.gui:

@@ -29,14 +29,19 @@ def dir_servicios() -> Path | None:
 
 
 def ejecutable() -> str:
-    return os.environ.get("PERFILADOR_EXEC", EJECUTABLE_POR_DEFECTO)
+    env = os.environ.get("PERFILADOR_EXEC")
+    if env:
+        return env
+    if getattr(sys, "frozen", False):
+        return sys.executable
+    return EJECUTABLE_POR_DEFECTO
 
 
 def comando(nombre_perfil: str | None) -> str:
     exe = shlex.quote(ejecutable())
     if nombre_perfil is None:
         return f'{exe} elegir "$@"'
-    return f'{exe} procesar --gui --perfil {shlex.quote(nombre_perfil)} "$@"'
+    return f'{exe} procesar --gui --perfil={shlex.quote(nombre_perfil)} "$@"'
 
 
 def _info_plist(titulo: str) -> dict:

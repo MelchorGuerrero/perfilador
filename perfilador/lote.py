@@ -102,8 +102,11 @@ def _escribir_errores(resumen: Resumen, tareas: list[Tarea]) -> None:
     for origen, motivo in resumen.errores:
         por_carpeta[carpeta_de[origen]].append(f"{origen}\t{motivo}")
     for carpeta, lineas in por_carpeta.items():
-        carpeta.mkdir(parents=True, exist_ok=True)
-        (carpeta / "errores.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+        try:
+            carpeta.mkdir(parents=True, exist_ok=True)
+            (carpeta / "errores.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+        except OSError:
+            pass   # el aviso de errores es secundario; no debe tumbar el lote
 
 
 def procesar(perfil: Perfil, entradas: list[Path], progreso: Progreso | None = None,
@@ -112,8 +115,13 @@ def procesar(perfil: Perfil, entradas: list[Path], progreso: Progreso | None = N
     tareas = planificar(perfil, entradas)
     resumen = Resumen(total=len(tareas))
     carpetas = list(dict.fromkeys(t.carpeta for t in tareas))
-    for c in carpetas:
-        c.mkdir(parents=True)
+    try:
+        for c in carpetas:
+            c.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        motivo = f"No se pudo crear la carpeta de salida: {e}"
+        resumen.errores = [(t.origen, motivo) for t in tareas]
+        return resumen
     resumen.carpetas = carpetas
     hecho = 0
 

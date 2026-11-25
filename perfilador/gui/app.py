@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QApplication
 
-from perfilador import lote, perfiles
+from perfilador import cli, lote, perfiles
 from perfilador.cli import SALIDA_ERRORES, SALIDA_OK, SALIDA_USO, UMBRAL_PROGRESO
 from perfilador.gui.dialogos import DialogoElegirPerfil, VentanaProgreso
 from perfilador.mac import sistema
@@ -88,9 +88,7 @@ def elegir_y_procesar(rutas: list[Path]) -> int:
     dialogo = DialogoElegirPerfil(perfiles.listar())
     if not dialogo.exec() or not dialogo.elegido():
         return SALIDA_OK
-    try:
-        perfil = perfiles.cargar(dialogo.elegido())
-    except perfiles.PerfilError as e:
-        print(f"perfilador: {e}", file=sys.stderr)
+    perfil = cli._cargar_perfil(dialogo.elegido(), avisar=True)
+    if perfil is None:
         return SALIDA_USO
     return procesar_con_gui(perfil, rutas)

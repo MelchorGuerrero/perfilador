@@ -42,3 +42,30 @@ def test_error_inesperado_igual_termina(qtbot, tmp_path, monkeypatch):
     trabajo.wait()
     assert trabajo.resumen.errores
     assert app._codigo(trabajo.resumen) == 1
+
+
+def test_elegir_con_perfil_invalido_notifica_y_sale_2(qtbot, monkeypatch):
+    from perfilador import perfiles
+    perfiles.guardar(Perfil("x"))
+    import json
+    from perfilador import rutas
+    ruta = rutas.perfiles_dir() / "x.json"
+    d = json.loads(ruta.read_text())
+    d["dpi"] = 0
+    ruta.write_text(json.dumps(d))
+
+    class Falso:
+        def __init__(self, nombres):
+            pass
+
+        def exec(self):
+            return 1
+
+        def elegido(self):
+            return "x"
+
+    avisos = []
+    monkeypatch.setattr(app, "DialogoElegirPerfil", Falso)
+    monkeypatch.setattr(app.sistema, "notificar", lambda t, m: avisos.append(m))
+    assert app.elegir_y_procesar([]) == 2
+    assert len(avisos) == 1

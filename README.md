@@ -1,4 +1,3 @@
-<!-- archivo: README.md -->
 # Perfilador
 
 Perfiles de exportación de imágenes (formato, tamaño, DPI, perfil de color, encuadre,
@@ -31,4 +30,6 @@ Datos: `~/.config/perfilador/` en Linux y `~/Library/Application Support/Perfila
 - WebP y HEIC no guardan DPI (los formatos no lo admiten).
 - La notificación de macOS no tiene botón; en lotes de 10 imágenes o más, la ventana de
   progreso ofrece «Abrir carpeta».
+- Los RAW no llevan EXIF a la salida.
+- En macOS, el «spawn» de procesos dentro de la app empaquetada queda pendiente para la Fase 2.
 - La Fase 2 (empaquetado `.app`, instalación de las Acciones rápidas en Finder) se hace en un Mac.

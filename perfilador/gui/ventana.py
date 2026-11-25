@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QListWidget, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
-from perfilador import perfiles
+from perfilador import color, perfiles
 from perfilador.gui.formulario import FormularioPerfil
 from perfilador.gui.previa import PanelPrevia
 from perfilador.mac import acciones
@@ -181,7 +181,10 @@ class VentanaPrincipal(QMainWindow):
         self.previa.set_perfil(self.formulario.perfil())
 
     def _sincronizar_acciones(self) -> None:
-        acciones.sincronizar(perfiles.cargar_todos())
+        try:
+            acciones.sincronizar(perfiles.cargar_todos())
+        except OSError as e:
+            self._avisar(f"No se pudieron actualizar las acciones de Finder: {e}")
 
     # --- acciones ----------------------------------------------------------------
     def guardar(self) -> bool:
@@ -236,8 +239,12 @@ class VentanaPrincipal(QMainWindow):
         if not self._puede_salir_del_actual():
             return
         origen = self._actual   # tras guardar() pudo cambiar por un renombre
+        try:
+            copia = perfiles.duplicar(origen)
+        except PerfilError as e:
+            self._avisar(str(e))
+            return
         self._actual = self._guardado = None
-        copia = perfiles.duplicar(origen)
         self._sincronizar_acciones()
         self._recargar_lista(elegir=copia.nombre)
 
@@ -258,7 +265,7 @@ class VentanaPrincipal(QMainWindow):
         if ruta:
             try:
                 perfiles.exportar(self._actual, ruta)
-            except (PerfilError, OSError) as e:
+            except (PerfilError, color.ColorError, OSError) as e:
                 self._avisar(str(e))
 
     def importar(self) -> None:
