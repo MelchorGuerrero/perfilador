@@ -74,6 +74,12 @@ def test_instalar_copia_el_icono_al_tema_hicolor():
     assert "perfilador.svg" in codigo
 
 
+@pytest.mark.parametrize("script", [INSTALAR, DESINSTALAR])
+def test_scripts_refrescan_la_cache_de_iconos(script):
+    # Sin esto, una icon-theme.cache previa hace que GTK no vea el icono nuevo.
+    assert "gtk-update-icon-cache -q -f -t" in script.read_text(encoding="utf-8")
+
+
 def test_desinstalar_quita_el_icono(tmp_path):
     casa = tmp_path / "casa"
     _instalacion_simulada(casa)

@@ -41,6 +41,9 @@ fi
 
 rm -f "$DATOS/applications/perfilador.desktop"
 rm -f "$DATOS/icons/hicolor/scalable/apps/perfilador.svg"
+if [[ -d "$DATOS/icons/hicolor" ]] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -f -t "$DATOS/icons/hicolor" || true
+fi
 if (( es_nuestra )); then
   rm -f "$ORDEN"
 fi

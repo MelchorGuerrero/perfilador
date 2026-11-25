@@ -64,6 +64,10 @@ ICONOS="$DATOS/icons/hicolor/scalable/apps"
 echo "→ Icono: $ICONOS/perfilador.svg"
 mkdir -p "$ICONOS"
 cp "$REPO/empaquetado/linux/perfilador.svg" "$ICONOS/perfilador.svg"
+# Una icon-theme.cache previa (de otras apps) haría que GTK no viera el icono nuevo.
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -f -t "$DATOS/icons/hicolor" || true
+fi
 
 echo "→ Acciones de Nemo"
 "$ORDEN" acciones instalar
