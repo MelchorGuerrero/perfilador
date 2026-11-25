@@ -1,0 +1,82 @@
+# archivo: perfilador/cli.py
+"""Orden `perfilador`."""
+import argparse
+import json
+import multiprocessing
+import sys
+from pathlib import Path
+
+SALIDA_OK, SALIDA_ERRORES, SALIDA_USO = 0, 1, 2
+UMBRAL_PROGRESO = 10
+
+
+def _resumen_json(r) -> dict:
+    return {"total": r.total, "correctas": r.correctas, "cancelado": r.cancelado,
+            "carpetas": [str(c) for c in r.carpetas],
+            "errores": [{"archivo": str(a), "motivo": m} for a, m in r.errores]}
+
+
+def _procesar_terminal(perfil, rutas: list[Path]) -> int:
+    from perfilador import lote
+
+    def progreso(hecho, total, archivo):
+        print(json.dumps({"hecho": hecho, "total": total, "archivo": str(archivo)},
+                         ensure_ascii=False), flush=True)
+
+    r = lote.procesar(perfil, rutas, progreso=progreso)
+    print(json.dumps({"resumen": _resumen_json(r)}, ensure_ascii=False), flush=True)
+    return SALIDA_ERRORES if r.errores else SALIDA_OK
+
+
+def _cargar_perfil(nombre: str):
+    from perfilador import perfiles
+    try:
+        p = perfiles.cargar(nombre)
+    except perfiles.PerfilError as e:
+        print(f"perfilador: {e}", file=sys.stderr)
+        return None
+    errores = perfiles.validar(p)
+    if errores:
+        detalle = "; ".join(f"{k}: {v}" for k, v in errores.items())
+        print(f"perfilador: el perfil «{nombre}» no es válido ({detalle})", file=sys.stderr)
+        return None
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    multiprocessing.freeze_support()   # necesario dentro de la app empaquetada (Fase 2)
+    ap = argparse.ArgumentParser(prog="perfilador",
+                                 description="Transforma imágenes según perfiles.")
+    sub = ap.add_subparsers(dest="orden")
+    pr = sub.add_parser("procesar", help="procesar imágenes o carpetas con un perfil")
+    pr.add_argument("--perfil", required=True)
+    pr.add_argument("--gui", action="store_true",
+                    help="mostrar progreso y aviso final (lo usa Finder)")
+    pr.add_argument("rutas", nargs="+", type=Path)
+    el = sub.add_parser("elegir", help="elegir el perfil en un diálogo y procesar")
+    el.add_argument("rutas", nargs="+", type=Path)
+    sub.add_parser("perfiles", help="listar perfiles")
+    sub.add_parser("editor", help="abrir el editor de perfiles")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        return SALIDA_USO if e.code else SALIDA_OK
+
+    if args.orden == "perfiles":
+        from perfilador import perfiles
+        for n in perfiles.listar():
+            print(n)
+        return SALIDA_OK
+    if args.orden == "procesar":
+        perfil = _cargar_perfil(args.perfil)
+        if perfil is None:
+            return SALIDA_USO
+        if args.gui:
+            from perfilador.gui.app import procesar_con_gui
+            return procesar_con_gui(perfil, args.rutas)
+        return _procesar_terminal(perfil, args.rutas)
+    if args.orden == "elegir":
+        from perfilador.gui.app import elegir_y_procesar
+        return elegir_y_procesar(args.rutas)
+    from perfilador.gui.app import abrir_editor
+    return abrir_editor()
