@@ -1,0 +1,15 @@
+Perfilador para macOS (Apple Silicon)
+
+1. Arrastra Perfilador.app a la carpeta Aplicaciones (el acceso directo está aquí al lado).
+2. La primera vez, abre Aplicaciones, haz clic derecho sobre Perfilador y elige «Abrir»,
+   y luego «Abrir» otra vez en el aviso. La app no está firmada por Apple, por eso macOS
+   pregunta. Si no aparece el botón «Abrir», ve a Ajustes del Sistema → Privacidad y
+   seguridad y pulsa «Abrir igualmente».
+3. Cada vez que se abre, Perfilador instala o actualiza las Acciones rápidas (la primera vez
+   crea además el perfil «cliente1»).
+   Desde entonces: clic derecho sobre imágenes o carpetas en Finder → Acciones rápidas →
+   «Perfilador: <perfil>». Si no salen, actívalas en Ajustes del Sistema → Privacidad y
+   seguridad → Extensiones → Finder.
+
+No abras Perfilador directamente desde esta ventana: tiene que estar en Aplicaciones para
+que las Acciones rápidas funcionen.
