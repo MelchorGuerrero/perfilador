@@ -127,6 +127,37 @@ def test_instalar_sin_python_valido_avisa(tmp_path):
     assert not (tmp_path / ".local").exists()
 
 
+def test_instalar_que_falla_restaura_la_instalacion_anterior(tmp_path):
+    casa = tmp_path / "casa"
+    marca = casa / ".local" / "share" / "perfilador" / "venv" / "bin" / "perfilador"
+    marca.parent.mkdir(parents=True)
+    marca.write_text("anterior")
+    falso = tmp_path / "python-falso"
+    falso.write_text('#!/bin/bash\ncase "$1" in -c) exit 0;; -V) echo Python 3.12;; -m) exit 1;; esac\n',
+                     encoding="utf-8")
+    falso.chmod(0o755)
+    env = _entorno(casa)
+    env["PERFILADOR_PYTHON"] = str(falso)
+    r = _correr(INSTALAR, casa, env=env)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert marca.read_text() == "anterior"
+    assert not (marca.parents[2] / "venv.anterior").exists()
+
+
+def test_desinstalar_no_toca_un_enlace_ajeno(tmp_path):
+    casa = tmp_path / "casa"
+    registro = tmp_path / "registro.txt"
+    ajeno = tmp_path / "otra-herramienta"
+    ajeno.write_text(f'#!/bin/sh\necho "$@" >> "{registro}"\n', encoding="utf-8")
+    ajeno.chmod(0o755)
+    orden = casa / ".local" / "bin" / "perfilador"
+    orden.parent.mkdir(parents=True)
+    orden.symlink_to(ajeno)
+    assert _correr(DESINSTALAR, casa).returncode == 0
+    assert not registro.exists()
+    assert orden.is_symlink()
+
+
 @pytest.mark.instalador
 @pytest.mark.skipif(os.environ.get("PERFILADOR_PROBAR_INSTALADOR") != "1",
                     reason="solo con PERFILADOR_PROBAR_INSTALADOR=1 (descarga dependencias)")

@@ -26,7 +26,13 @@ quitar_a_mano() {
   done
 }
 
-if [[ -L "$ORDEN" && -x "$ORDEN" ]] && "$ORDEN" acciones quitar; then
+# Solo es nuestra la orden que instalar.sh creó: un enlace al entorno propio.
+es_nuestra=0
+if [[ -L "$ORDEN" && "$(readlink "$ORDEN")" == "$DATOS/perfilador/venv/bin/perfilador" ]]; then
+  es_nuestra=1
+fi
+
+if (( es_nuestra )) && [[ -x "$ORDEN" ]] && "$ORDEN" acciones quitar; then
   :
 else
   echo "Aviso: quito las acciones de Nemo a mano (el submenú puede quedar vacío en actions-tree.json)." >&2
@@ -34,7 +40,7 @@ else
 fi
 
 rm -f "$DATOS/applications/perfilador.desktop"
-if [[ -L "$ORDEN" ]]; then
+if (( es_nuestra )); then
   rm -f "$ORDEN"
 fi
 rm -rf "$DATOS/perfilador"

@@ -24,15 +24,28 @@ falta() {
   || falta "Perfilador necesita Python 3.12 o superior ($PY es $("$PY" -V 2>&1))."
 
 echo "→ Creando el entorno en $VENV"
-rm -rf "$VENV"
 mkdir -p "$BASE"
-if ! "$PY" -m venv "$VENV"; then
+rm -rf "$VENV.anterior"
+[[ -d "$VENV" ]] && mv "$VENV" "$VENV.anterior"
+
+# Si algo falla, se quita el entorno a medias y se recupera el anterior.
+restaurar() {
   rm -rf "$VENV"
+  [[ -d "$VENV.anterior" ]] && mv "$VENV.anterior" "$VENV"
+  return 0
+}
+
+if ! "$PY" -m venv "$VENV"; then
+  restaurar
   falta "no se pudo crear el entorno de python3. Instala el módulo venv con: sudo apt install python3-venv"
 fi
 
 echo "→ Instalando Perfilador y sus dependencias (puede tardar unos minutos)"
-"$VENV/bin/python" -m pip install --quiet "$REPO"
+if ! "$VENV/bin/python" -m pip install --quiet "$REPO"; then
+  restaurar
+  falta "falló la instalación de las dependencias (¿sin conexión?). Se conserva la instalación anterior."
+fi
+rm -rf "$VENV.anterior"
 
 echo "→ Orden: $ORDEN"
 mkdir -p "$BIN_DIR"
