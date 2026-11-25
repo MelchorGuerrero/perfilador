@@ -320,3 +320,13 @@ def test_icc_origen_gris_con_alfa_a_webp_conserva_alfa(tmp_path):
     out = _abrir(imagen.procesar_imagen(Perfil("p", formato="webp", icc="origen"), src,
                                         tmp_path / "o.webp"))
     assert out.mode == "RGBA" and out.getpixel((10, 10))[3] == 0
+
+
+def test_recortar_sin_escalar_conserva_la_resolucion(tmp_path):
+    src = tmp_path / "ruido.png"
+    original = Image.effect_noise((300, 200), 80).convert("RGB")
+    original.save(src)
+    p = Perfil("p", formato="png", encuadre="recortar_sin_escalar", ancho=100, alto=100)
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.png"))
+    assert out.size == (100, 100)
+    assert out.tobytes() == original.crop((100, 50, 200, 150)).tobytes()

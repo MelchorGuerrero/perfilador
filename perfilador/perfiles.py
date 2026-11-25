@@ -11,11 +11,11 @@ from pathlib import Path
 from perfilador import color, rutas
 from perfilador.geometria import ANCLAS
 
-VERSION = 2
+VERSION = 3
 ORIGEN = "origen"   # «Igual al origen»: no se cambia ese aspecto de la imagen
 FORMATOS = ("jpeg", "png", "tiff", "webp", "heic")
 UNIDADES = ("px", "cm", "in")
-ENCUADRES = ("recortar", "encajar", "limitar")
+ENCUADRES = ("recortar", "recortar_sin_escalar", "encajar", "limitar")
 INTENTOS = ("perceptual", "relativo")
 COMPRESIONES_TIFF = ("ninguna", "lzw", "zip")
 METADATOS = ("conservar", "quitar_gps", "quitar_todo")
@@ -128,7 +128,7 @@ def validar(p: Perfil) -> dict[str, str]:
         v = getattr(p, campo)
         if bien(campo) and v is not None and not v > 0:
             e[campo] = "Debe ser mayor que 0"
-    if bien("encuadre") and p.encuadre in ("recortar", "encajar"):
+    if bien("encuadre") and p.encuadre in ("recortar", "recortar_sin_escalar", "encajar"):
         for campo in ("ancho", "alto"):
             if getattr(p, campo) is None:
                 e.setdefault(campo, "Obligatorio para recortar o encajar")
@@ -176,7 +176,7 @@ def desde_dict(d: dict) -> Perfil:
     if version > VERSION:
         raise PerfilError(f"El perfil usa la versión {version}; esta app admite hasta la {VERSION}. "
                           "Actualiza Perfilador.")
-    # v1 → v2 solo añade el valor «origen»: los datos v1 valen tal cual.
+    # v2 añade «origen» y v3 «recortar_sin_escalar»: los datos anteriores valen tal cual.
     campos = {f.name for f in dataclasses.fields(Perfil)}
     datos = {k: v for k, v in d.items() if k in campos}
     datos["version"] = VERSION

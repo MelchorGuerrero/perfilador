@@ -14,9 +14,11 @@ from perfilador.geometria import ANCLAS
 from perfilador.perfiles import ORIGEN, Perfil
 
 IGUAL = "Igual al origen"
-FORMATOS = [(ORIGEN, IGUAL), ("jpeg", "JPEG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"), ("heic", "HEIC")]
+FORMATOS = [(ORIGEN, IGUAL), ("jpeg", "JPEG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"),
+            ("heic", "HEIC")]
 UNIDADES = [("px", "px"), ("cm", "cm"), ("in", "pulgadas")]
-ENCUADRES = [(ORIGEN, IGUAL), ("recortar", "Recortar para llenar"), ("encajar", "Encajar con relleno"),
+ENCUADRES = [(ORIGEN, IGUAL), ("recortar", "Recortar para llenar"),
+             ("recortar_sin_escalar", "Recortar sin escalar"), ("encajar", "Encajar con relleno"),
              ("limitar", "Limitar")]
 INTENTOS = [("perceptual", "Perceptual"), ("relativo", "Colorimétrico relativo")]
 TIFF = [("ninguna", "Sin compresión"), ("lzw", "LZW"), ("zip", "ZIP")]
@@ -104,13 +106,13 @@ class FormularioPerfil(QWidget):
         g = QGroupBox("Encuadre")
         self._f_encuadre = f = QFormLayout(g)
         self.grupo_encuadre = QButtonGroup(self)
-        caja = QHBoxLayout()
+        caja = QGridLayout()
         self.radios_encuadre: dict[str, QRadioButton] = {}
-        for clave, texto in ENCUADRES:
+        for i, (clave, texto) in enumerate(ENCUADRES):
             r = QRadioButton(texto)
             self.radios_encuadre[clave] = r
             self.grupo_encuadre.addButton(r)
-            caja.addWidget(r)
+            caja.addWidget(r, i // 2, i % 2)
         f.addRow("Modo", caja)
         self.grupo_ancla = QButtonGroup(self)
         rejilla = QGridLayout()
@@ -288,9 +290,10 @@ class FormularioPerfil(QWidget):
         self._f_formato.setRowVisible(3, fmt in ("tiff", ORIGEN))
         encuadre = next((k for k, r in self.radios_encuadre.items() if r.isChecked()), "limitar")
         self._f_formato.setRowVisible(self._fila_tamano, encuadre != ORIGEN)
-        self._f_formato.setRowVisible(self._fila_no_ampliar, encuadre != ORIGEN)
-        self._f_encuadre.setRowVisible(1, encuadre == "recortar")
-        self._f_encuadre.setRowVisible(2, encuadre == "encajar")
+        self._f_formato.setRowVisible(self._fila_no_ampliar,
+                                      encuadre not in (ORIGEN, "recortar_sin_escalar"))
+        self._f_encuadre.setRowVisible(1, encuadre in ("recortar", "recortar_sin_escalar"))
+        self._f_encuadre.setRowVisible(2, encuadre in ("encajar", "recortar_sin_escalar"))
         self.dpi.setEnabled(not self.dpi_origen.isChecked())
         icc_origen = self.icc.currentData() == ORIGEN
         self._f_color.setRowVisible(2, not icc_origen)

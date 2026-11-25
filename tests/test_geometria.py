@@ -82,3 +82,34 @@ def test_marco_en_origen():
     p = planificar((3000, 2000), 1000, 1000, "recortar")
     assert marco_en_origen(p) == (500, 0, 2500, 2000)
     assert marco_en_origen(planificar((3000, 2000), 1000, 1000, "encajar")) is None
+
+
+# --- Recortar sin escalar ---
+
+def test_sin_escalar_corta_los_dos_lados():
+    p = planificar((3000, 2000), 1000, 1000, "recortar_sin_escalar")
+    assert p.escala_a == (3000, 2000) and p.factor == 1.0
+    assert p.recorte == (1000, 500, 2000, 1500)
+    assert p.lienzo is None and tamano_final(p) == (1000, 1000)
+
+
+@pytest.mark.parametrize("ancla,caja", [
+    ("arriba-izq", (0, 0, 1000, 1000)),
+    ("abajo-der", (2000, 1000, 3000, 2000)),
+    ("izq", (0, 500, 1000, 1500)),
+    ("arriba", (1000, 0, 2000, 1000)),
+])
+def test_sin_escalar_anclas(ancla, caja):
+    assert planificar((3000, 2000), 1000, 1000, "recortar_sin_escalar", ancla).recorte == caja
+
+
+def test_sin_escalar_foto_menor_que_el_cuadro_se_rellena():
+    p = planificar((3000, 800), 1000, 1000, "recortar_sin_escalar")
+    assert p.recorte == (1000, 0, 2000, 800)
+    assert p.lienzo == (1000, 1000) and p.pegar_en == (0, 100)
+    assert tamano_final(p) == (1000, 1000)
+
+
+def test_sin_escalar_marco_en_origen():
+    p = planificar((3000, 2000), 1000, 1000, "recortar_sin_escalar")
+    assert marco_en_origen(p) == (1000, 500, 2000, 1500)

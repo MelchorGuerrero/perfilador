@@ -24,6 +24,7 @@ def test_nombres_invalidos(nombre):
 @pytest.mark.parametrize("cambios,campo", [
     ({"encuadre": "recortar", "alto": None}, "alto"),
     ({"encuadre": "encajar", "ancho": None}, "ancho"),
+    ({"encuadre": "recortar_sin_escalar", "alto": None}, "alto"),
     ({"encuadre": "limitar", "ancho": None, "alto": None}, "ancho"),
     ({"ancho": 0}, "ancho"),
     ({"relleno": "blanco"}, "relleno"),
@@ -248,7 +249,7 @@ def test_guardar_y_cargar_origen():
     perfiles.guardar(_todo_origen())
     d = json.loads((rutas.perfiles_dir() / "p.json").read_text())
     assert d["formato"] == d["encuadre"] == d["dpi"] == d["icc"] == "origen"
-    assert d["version"] == 2
+    assert d["version"] == perfiles.VERSION
     assert perfiles.cargar("p") == _todo_origen()
 
 
@@ -256,7 +257,7 @@ def test_perfil_v1_se_carga_en_v2():
     (rutas.perfiles_dir() / "x.json").write_text(json.dumps(
         {"nombre": "x", "formato": "png", "dpi": 300, "version": 1}))
     p = perfiles.cargar("x")
-    assert (p.formato, p.dpi, p.version) == ("png", 300, 2)
+    assert (p.formato, p.dpi, p.version) == ("png", 300, perfiles.VERSION)
 
 
 def test_exportar_icc_origen_sin_embebido(tmp_path):
@@ -264,3 +265,12 @@ def test_exportar_icc_origen_sin_embebido(tmp_path):
     perfiles.exportar("p", tmp_path / "p.json")
     d = json.loads((tmp_path / "p.json").read_text())
     assert "icc_embebido" not in d and d["icc"] == "origen"
+
+
+def test_recortar_sin_escalar_es_valido():
+    assert perfiles.validar(Perfil("p", encuadre="recortar_sin_escalar", ancho=1000,
+                                   alto=1000)) == {}
+
+
+def test_version_3():
+    assert perfiles.VERSION == 3

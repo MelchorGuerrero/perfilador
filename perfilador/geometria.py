@@ -59,10 +59,13 @@ def planificar(origen: tuple[int, int], ancho: int | None, alto: int | None,
         nw, nh = _escalar(w, h, s)
         return Plan((nw, nh), None, (ancho, alto), ((ancho - nw) // 2, (alto - nh) // 2), s)
 
-    if encuadre == "recortar":
-        s = max(ancho / w, alto / h)
-        if no_ampliar:
-            s = min(s, 1.0)
+    if encuadre in ("recortar", "recortar_sin_escalar"):
+        if encuadre == "recortar_sin_escalar":
+            s = 1.0   # se corta a tamaño real: pierde ancho y alto a la vez
+        else:
+            s = max(ancho / w, alto / h)
+            if no_ampliar:
+                s = min(s, 1.0)
         nw, nh = _escalar(w, h, s)
         cw, ch = min(nw, ancho), min(nh, alto)
         fx, fy = _fracciones(ancla)

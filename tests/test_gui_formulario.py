@@ -131,3 +131,12 @@ def test_textos_igual_al_origen(form):
     assert form.icc.itemText(0) == "Igual al origen"
     assert form.radios_encuadre["origen"].text() == "Igual al origen"
     assert form.dpi_origen.text() == "Igual al origen"
+
+
+def test_recortar_sin_escalar_muestra_ancla_y_relleno(form):
+    form.set_perfil(Perfil("p", encuadre="recortar_sin_escalar", ancla="abajo"))
+    f = form._f_encuadre
+    assert f.isRowVisible(1) and f.isRowVisible(2)
+    assert not form._f_formato.isRowVisible(form._fila_no_ampliar)
+    assert form.radios_encuadre["recortar_sin_escalar"].text() == "Recortar sin escalar"
+    assert form.perfil().encuadre == "recortar_sin_escalar"

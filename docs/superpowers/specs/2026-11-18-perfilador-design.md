@@ -31,7 +31,7 @@ la variable de entorno `PERFILADOR_HOME` (usada por los tests).
 
 | Grupo | Campo | Valores |
 |---|---|---|
-| General | `version` | entero, hoy `2` (la v2 añade el valor `origen`) |
+| General | `version` | entero, hoy `3` (v2 añade `origen`; v3, `recortar_sin_escalar`) |
 | | `nombre` | texto; único; caracteres válidos para nombre de archivo |
 | | `carpeta_salida` | texto; por defecto igual a `nombre` |
 | | `mostrar_en_finder` | bool, por defecto `true` |
@@ -39,8 +39,8 @@ la variable de entorno `PERFILADOR_HOME` (usada por los tests).
 | Tamaño | `ancho`, `alto` | número > 0 o `null` |
 | | `unidad` | `px` · `cm` · `in` |
 | | `no_ampliar` | bool; si es `true` la imagen nunca se agranda |
-| Encuadre | `encuadre` | `origen` · `recortar` · `encajar` · `limitar` |
-| | `ancla` | `arriba-izq` `arriba` `arriba-der` `izq` `centro` `der` `abajo-izq` `abajo` `abajo-der` (solo `recortar`) |
+| Encuadre | `encuadre` | `origen` · `recortar` · `recortar_sin_escalar` · `encajar` · `limitar` |
+| | `ancla` | `arriba-izq` `arriba` `arriba-der` `izq` `centro` `der` `abajo-izq` `abajo` `abajo-der` (solo `recortar` y `recortar_sin_escalar`) |
 | | `relleno` | color `#RRGGBB` en sRGB, por defecto `#FFFFFF` |
 | DPI | `dpi` | entero > 0 o `origen` |
 | Color | `icc` | `origen`, `srgb` (incluido) o nombre de archivo dentro de `icc/` |
@@ -72,10 +72,10 @@ En el editor aparece como «Igual al origen». (Para metadatos, el equivalente e
 
 ### Reglas de validación
 
-- `recortar` y `encajar` exigen `ancho` y `alto`. `limitar` exige al menos uno.
+- `recortar`, `recortar_sin_escalar` y `encajar` exigen `ancho` y `alto`. `limitar` exige al menos uno.
 - Píxeles con `cm`/`in`: `round(valor / 2.54 * dpi)` y `round(valor * dpi)`.
 - Un `icc` CMYK solo se admite con `jpeg`, `tiff` u `origen`.
-- `ancla` solo aplica a `recortar`; `relleno` aplica a `encajar` y al aplanado de transparencia.
+- `ancla` solo aplica a `recortar` y `recortar_sin_escalar`; `relleno` aplica a `encajar` y al aplanado de transparencia.
 - Un perfil con `version` mayor que la soportada se rechaza con mensaje claro; uno con `version`
   menor se migra al cargar.
 
@@ -95,6 +95,9 @@ Paquete Python sin dependencias de Qt.
 2. **Encuadre y tamaño** en el espacio de color de origen. El `relleno` (sRGB) se convierte a ese
    espacio antes de usarlo. Remuestreo Lanczos.
    - `recortar`: escalar para cubrir el tamaño destino y recortar según `ancla`.
+   - `recortar_sin_escalar`: sin escalar (factor 1), cortar un cuadro de `ancho`×`alto` según
+     `ancla`, quitando ancho y alto a la vez. Si la foto es menor que el cuadro en algún lado, se
+     centra sobre un lienzo de `ancho`×`alto` pintado con `relleno`. `no_ampliar` no aplica.
    - `encajar`: escalar para caber entera y centrar sobre un lienzo del tamaño destino pintado con
      `relleno`.
    - `limitar`: escalar para caber en el ancho/alto dados (el que falte no limita); sin lienzo.

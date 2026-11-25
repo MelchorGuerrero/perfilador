@@ -47,6 +47,10 @@ el submenú, y el menú *Nemo* permite reinstalar o quitar las acciones. Si ya t
 - Carpeta `Fotos/` → `Fotos (cliente1)/`, con las subcarpetas replicadas.
 - Si la carpeta de salida existe se usa `… (2)`. Si alguna imagen falla, queda `errores.txt`.
 
+Encuadres: **Limitar** (cabe sin recortar), **Recortar para llenar** (escala y recorta un
+lado), **Recortar sin escalar** (corta un cuadro de Ancho × Alto a tamaño real, quitando ancho
+y alto a la vez; si la foto es menor, se completa con el relleno) y **Encajar con relleno**.
+
 Formato, encuadre, DPI y perfil ICC admiten **«Igual al origen»**: ese aspecto no se cambia.
 Con formato «origen», RAW sale en TIFF y BMP/GIF en PNG. Con ICC «origen» no hay conversión de
 color; CMYK y gris se conservan salvo que el formato de salida no los admita (entonces, sRGB).
