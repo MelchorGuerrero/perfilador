@@ -15,14 +15,18 @@ def notificar(titulo: str, mensaje: str) -> None:
         return
     script = (f"display notification {_applescript_texto(mensaje)} "
               f"with title {_applescript_texto(titulo)}")
-    subprocess.run(["osascript", "-e", script], check=False, timeout=5)
+    try:
+        subprocess.run(["osascript", "-e", script], check=False, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def abrir_carpeta(ruta: Path) -> None:
-    if sys.platform == "darwin":
-        subprocess.Popen(["open", str(ruta)])
-    else:
-        subprocess.Popen(["xdg-open", str(ruta)])
+    orden = "open" if sys.platform == "darwin" else "xdg-open"
+    try:
+        subprocess.Popen([orden, str(ruta)])
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def texto_resumen(resumen, perfil_nombre: str) -> str:

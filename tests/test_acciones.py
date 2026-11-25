@@ -61,3 +61,51 @@ def test_notificar_fuera_de_mac_no_hace_nada(monkeypatch):
     monkeypatch.setattr(sistema.sys, "platform", "linux")
     monkeypatch.setattr(sistema.subprocess, "run", lambda *a, **k: 1 / 0)
     sistema.notificar("t", "m")
+
+
+def test_info_plist_lleva_marca(tmp_path):
+    wf = acciones.sincronizar([Perfil("a")])[0]
+    assert _leer(wf, "Info.plist")["PerfiladorGenerado"] is True
+
+
+def test_workflow_ajeno_con_mismo_prefijo_sobrevive(tmp_path):
+    servicios = tmp_path / "Services"
+    ajeno = servicios / "Perfilador - x.workflow"
+    (ajeno / "Contents").mkdir(parents=True)
+    with open(ajeno / "Contents" / "Info.plist", "wb") as f:
+        plistlib.dump({"NSServices": []}, f)
+    acciones.sincronizar([Perfil("a")])
+    assert ajeno.is_dir()
+    acciones.quitar()
+    assert ajeno.is_dir()
+
+
+def test_enlace_simbolico_no_rompe_ni_se_sigue(tmp_path):
+    servicios = tmp_path / "Services"
+    servicios.mkdir()
+    destino = tmp_path / "destino"
+    destino.mkdir()
+    (destino / "dato.txt").write_text("x")
+    enlace = servicios / "Perfilador - y.workflow"
+    enlace.symlink_to(destino, target_is_directory=True)
+    acciones.sincronizar([Perfil("a")])
+    acciones.quitar()
+    assert enlace.is_symlink()
+    assert (destino / "dato.txt").exists()
+
+
+def test_notificar_tolera_fallos(monkeypatch):
+    import subprocess
+    monkeypatch.setattr(sistema.sys, "platform", "darwin")
+    for exc in (FileNotFoundError(), subprocess.TimeoutExpired("osascript", 5)):
+        def falla(*a, _e=exc, **k):
+            raise _e
+        monkeypatch.setattr(sistema.subprocess, "run", falla)
+        sistema.notificar("t", "m")
+
+
+def test_abrir_carpeta_tolera_fallos(monkeypatch, tmp_path):
+    def falla(*a, **k):
+        raise FileNotFoundError()
+    monkeypatch.setattr(sistema.subprocess, "Popen", falla)
+    sistema.abrir_carpeta(tmp_path)

@@ -40,7 +40,7 @@ def comando(nombre_perfil: str | None) -> str:
 
 
 def _info_plist(titulo: str) -> dict:
-    return {"NSServices": [{
+    return {"PerfiladorGenerado": True, "NSServices": [{
         "NSMenuItem": {"default": titulo},
         "NSMessage": "runWorkflowAsService",
         "NSRequiredContext": {"NSApplicationIdentifier": "com.apple.finder"},
@@ -105,8 +105,10 @@ def _document(cmd: str) -> dict:
 
 def generar_workflow(carpeta: Path, archivo: str, titulo: str, cmd: str) -> Path:
     destino = Path(carpeta) / f"{archivo}.workflow"
-    if destino.exists():
+    if _es_nuestra(destino):
         shutil.rmtree(destino)
+    elif destino.exists() or destino.is_symlink():
+        return destino   # ajeno: no se toca
     contenidos = destino / "Contents"
     contenidos.mkdir(parents=True)
     with open(contenidos / "Info.plist", "wb") as f:
@@ -116,9 +118,21 @@ def generar_workflow(carpeta: Path, archivo: str, titulo: str, cmd: str) -> Path
     return destino
 
 
+def _es_nuestra(p: Path) -> bool:
+    """Directorio real (no enlace) cuyo Info.plist lleva la marca PerfiladorGenerado."""
+    try:
+        if p.is_symlink() or not p.is_dir():
+            return False
+        with open(p / "Contents" / "Info.plist", "rb") as f:
+            return plistlib.load(f).get("PerfiladorGenerado") is True
+    except Exception:
+        return False
+
+
 def _propias(carpeta: Path) -> list[Path]:
     return [p for p in carpeta.glob("*.workflow")
-            if p.name.startswith(PREFIJO_ARCHIVO) or p.name == f"{GENERICA}.workflow"]
+            if (p.name.startswith(PREFIJO_ARCHIVO) or p.name == f"{GENERICA}.workflow")
+            and _es_nuestra(p)]
 
 
 def sincronizar(perfiles) -> list[Path]:
