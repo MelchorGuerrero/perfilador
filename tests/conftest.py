@@ -1,0 +1,36 @@
+# archivo: tests/conftest.py
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+FIXTURES = Path(__file__).parent / "fixtures"
+ADOBE = FIXTURES / "AdobeRGB1998.icc"
+FOGRA = FIXTURES / "FOGRA39L_coated.icc"
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    """Cada test tiene su propia carpeta de datos y de servicios."""
+    h = tmp_path / "home"
+    monkeypatch.setenv("PERFILADOR_HOME", str(h))
+    monkeypatch.setenv("PERFILADOR_SERVICES_DIR", str(tmp_path / "Services"))
+    return h
+
+
+@pytest.fixture
+def icc_adobe(home):
+    """Instala AdobeRGB1998.icc en la biblioteca y devuelve su nombre."""
+    from perfilador import rutas
+    shutil.copy(ADOBE, rutas.icc_dir() / ADOBE.name)
+    return ADOBE.name
+
+
+@pytest.fixture
+def icc_fogra(home):
+    from perfilador import rutas
+    shutil.copy(FOGRA, rutas.icc_dir() / FOGRA.name)
+    return FOGRA.name
