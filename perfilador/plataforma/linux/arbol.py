@@ -6,7 +6,9 @@ JSON está dañado, las muestra todas sueltas. Por eso basta con gestionar un ú
 propio y dejar el resto del archivo tal cual.
 """
 import json
+import os
 import shutil
+import stat
 from pathlib import Path
 
 PREFIJO = "perfilador-"
@@ -28,25 +30,28 @@ def submenu(archivos: list[str]) -> dict:
             "children": [_accion(a) for a in archivos]}
 
 
-def _es_propio(nodo) -> bool:
-    return (isinstance(nodo, dict) and isinstance(nodo.get("uuid"), str)
-            and nodo["uuid"].startswith(PREFIJO))
+def _es_propio(nodo, propios) -> bool:
+    """Nuestro: el submenú propio, o una acción cuyo archivo escribimos o borramos."""
+    if not isinstance(nodo, dict) or not isinstance(nodo.get("uuid"), str):
+        return False
+    return nodo["uuid"] == UUID_SUBMENU or (
+        nodo.get("type") != "submenu" and nodo["uuid"] in propios)
 
 
-def _quitar_propios(nodos: list) -> tuple[list, int] | None:
-    """Quita en sitio los nodos perfilador-* a cualquier profundidad. Devuelve
-    (lista, posición) donde estaba el submenú propio, o None si no estaba."""
+def _quitar_propios(nodos: list, propios) -> tuple[list, int] | None:
+    """Quita en sitio lo propio a cualquier profundidad. Devuelve (lista, posición)
+    donde estaba el submenú propio, o None si no estaba."""
     sitio = None
     i = 0
     while i < len(nodos):
         nodo = nodos[i]
-        if _es_propio(nodo):
+        if _es_propio(nodo, propios):
             if nodo["uuid"] == UUID_SUBMENU and sitio is None:
                 sitio = (nodos, i)
             del nodos[i]
             continue
         if isinstance(nodo, dict) and isinstance(nodo.get("children"), list):
-            interior = _quitar_propios(nodo["children"])
+            interior = _quitar_propios(nodo["children"], propios)
             if sitio is None:
                 sitio = interior
         i += 1
@@ -67,22 +72,33 @@ def leer(ruta: Path) -> dict | None:
 
 
 def _escribir(ruta: Path, datos: dict) -> None:
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_name(ruta.name + ".tmp")
-    tmp.write_text(json.dumps(datos, indent=2, ensure_ascii=False) + "\n",
-                   encoding="utf-8")
-    tmp.replace(ruta)
+    """Escritura atómica. Si `ruta` es un enlace se escribe su destino real, y se
+    conservan los permisos del archivo anterior."""
+    destino = ruta.resolve() if ruta.is_symlink() else ruta
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_name(destino.name + ".tmp")
+    try:
+        tmp.write_text(json.dumps(datos, indent=2, ensure_ascii=False) + "\n",
+                       encoding="utf-8")
+        try:
+            os.chmod(tmp, stat.S_IMODE(os.stat(destino).st_mode))
+        except FileNotFoundError:
+            pass
+        tmp.replace(destino)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
-def _tiene_ajeno(datos: dict) -> bool:
+def _tiene_ajeno(datos: dict, propios) -> bool:
     copia = json.loads(json.dumps(datos))
-    _quitar_propios(copia["toplevel"])
+    _quitar_propios(copia["toplevel"], propios)
     return copia != {"toplevel": []}
 
 
-def actualizar(ruta: Path, archivos: list[str]) -> bool:
+def actualizar(ruta: Path, archivos: list[str], propios=frozenset()) -> bool:
     """Deja el submenú propio con `archivos` (nombres .nemo_action, en orden), en el
-    sitio donde estaba o al final. Sin archivos, solo quita lo propio.
+    sitio donde estaba o al final. Sin archivos, solo quita lo propio. `propios`: nombres de las acciones nuestras
+    (cualquier otro nodo, aunque se llame perfilador-*, es del usuario).
     Devuelve False, sin tocar nada, si el JSON existente está dañado."""
     datos = leer(ruta)
     if datos is None:
@@ -93,9 +109,9 @@ def actualizar(ruta: Path, archivos: list[str]) -> bool:
         datos = {"toplevel": []}
     else:
         copia = ruta.with_name(ruta.name + SUFIJO_COPIA)
-        if not copia.exists() and _tiene_ajeno(datos):
+        if not copia.exists() and _tiene_ajeno(datos, propios):
             shutil.copy2(ruta, copia)
-    sitio = _quitar_propios(datos["toplevel"])
+    sitio = _quitar_propios(datos["toplevel"], propios)
     if archivos:
         lista, i = sitio if sitio is not None else (datos["toplevel"],
                                                     len(datos["toplevel"]))
@@ -104,14 +120,14 @@ def actualizar(ruta: Path, archivos: list[str]) -> bool:
     return True
 
 
-def limpiar(ruta: Path) -> None:
-    """Quita lo propio. Si solo queda {"toplevel": []}, borra el archivo (para Nemo es
+def limpiar(ruta: Path, propios=frozenset()) -> None:
+    """Quita lo propio (submenú y acciones en `propios`). Si solo queda {"toplevel": []}, borra el archivo (para Nemo es
     lo mismo que no tenerlo). Un JSON dañado o ausente no se toca."""
     datos = leer(ruta)
     if not datos:
         return
     antes = json.dumps(datos)
-    _quitar_propios(datos["toplevel"])
+    _quitar_propios(datos["toplevel"], propios)
     if datos == {"toplevel": []}:
         ruta.unlink()
     elif json.dumps(datos) != antes:

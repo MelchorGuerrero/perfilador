@@ -132,10 +132,20 @@ def _propias(carpeta: Path) -> list[Path]:
 
 
 def _escribir(carpeta: Path, archivo: str, contenido: str) -> Path | None:
+    """Escribe en un temporal y lo enlaza en su sitio solo si el destino no existe
+    (ni como enlace colgante): el archivo aparece completo y nunca pisa uno ajeno."""
     destino = carpeta / archivo
     if destino.exists() or destino.is_symlink():
         return None   # ajeno: no se toca
-    destino.write_text(contenido, encoding="utf-8")
+    tmp = carpeta / f".{archivo}.{os.getpid()}.tmp"
+    try:
+        tmp.write_text(contenido, encoding="utf-8")
+        try:
+            os.link(tmp, destino)
+        except FileExistsError:
+            return None
+    finally:
+        tmp.unlink(missing_ok=True)
     return destino
 
 
@@ -149,8 +159,10 @@ def sincronizar(perfiles) -> list[Path]:
     más «Elegir…», y el submenú con ellas en ese orden. Idempotente."""
     carpeta = dir_acciones()
     carpeta.mkdir(parents=True, exist_ok=True)
+    borrados = set()
     for p in _propias(carpeta):
         p.unlink()
+        borrados.add(p.name)
     visibles = sorted((p for p in perfiles if p.mostrar_en_finder),
                       key=lambda p: p.nombre.casefold())
     archivos = nombres_archivo([p.nombre for p in visibles])
@@ -170,7 +182,8 @@ def sincronizar(perfiles) -> list[Path]:
     else:
         _avisar_ajeno(ARCHIVO_ELEGIR)
     ruta = archivo_arbol()
-    if not arbol.actualizar(ruta, [p.name for p in escritas]):
+    if not arbol.actualizar(ruta, [p.name for p in escritas],
+                          borrados | {p.name for p in escritas}):
         print(f"perfilador: {ruta} no es válido; las acciones de Perfilador aparecerán "
               "sueltas en el menú de Nemo", file=sys.stderr)
     return escritas
@@ -178,7 +191,9 @@ def sincronizar(perfiles) -> list[Path]:
 
 def quitar() -> None:
     carpeta = dir_acciones()
+    borrados = set()
     if carpeta.is_dir():
         for p in _propias(carpeta):
             p.unlink()
-    arbol.limpiar(archivo_arbol())
+            borrados.add(p.name)
+    arbol.limpiar(archivo_arbol(), borrados)

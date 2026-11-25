@@ -23,6 +23,10 @@ falta() {
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' \
   || falta "Perfilador necesita Python 3.12 o superior ($PY es $("$PY" -V 2>&1))."
 
+if [[ -e "$ORDEN" && ! -L "$ORDEN" ]]; then
+  falta "$ORDEN ya existe y no es un enlace de Perfilador; muévelo o bórralo y vuelve a ejecutar"
+fi
+
 echo "→ Creando el entorno en $VENV"
 mkdir -p "$BASE"
 rm -rf "$VENV.anterior"

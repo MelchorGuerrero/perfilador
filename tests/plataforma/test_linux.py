@@ -306,3 +306,30 @@ def test_ajena_que_bloquea_avisa(carpeta, capsys):
     acciones.sincronizar([Perfil("cliente1")])
     err = capsys.readouterr().err
     assert "perfilador-cliente1.nemo_action" in err and "de otro programa" in err
+
+
+def test_nodo_ajeno_perfilador_x_sobrevive_a_sincronizar_y_quitar(carpeta, tmp_path):
+    carpeta.mkdir(parents=True)
+    (carpeta / "perfilador-x.nemo_action").write_text("[Nemo Action]\nName=X\n",
+                                                      encoding="utf-8")
+    arbol_json = tmp_path / "xdg-config" / "nemo" / "actions-tree.json"
+    arbol_json.parent.mkdir(parents=True)
+    nodo = {"uuid": "perfilador-x.nemo_action", "type": "action", "user-label": None,
+            "user-icon": None, "accelerator": None}
+    arbol_json.write_text(json.dumps({"toplevel": [nodo]}), encoding="utf-8")
+    acciones.sincronizar([Perfil("a")])
+    assert nodo in json.loads(arbol_json.read_text(encoding="utf-8"))["toplevel"]
+    acciones.quitar()
+    assert json.loads(arbol_json.read_text(encoding="utf-8"))["toplevel"] == [nodo]
+
+
+def test_escribir_no_pisa_si_aparece_a_ultima_hora(carpeta):
+    carpeta.mkdir(parents=True)
+    dest = carpeta / "perfilador-a.nemo_action"
+    dest.symlink_to(carpeta / "no-existe")   # enlace colgante: ajeno
+    assert acciones._escribir(carpeta, "perfilador-a.nemo_action", "x\n") is None
+    assert not list(carpeta.glob("*.tmp")) and not list(carpeta.glob(".*tmp*"))
+    ok = acciones._escribir(carpeta, "perfilador-b.nemo_action", "hola\n")
+    assert ok.read_text(encoding="utf-8") == "hola\n"
+    assert sorted(p.name for p in carpeta.iterdir()) == [
+        "perfilador-a.nemo_action", "perfilador-b.nemo_action"]

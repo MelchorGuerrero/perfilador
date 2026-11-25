@@ -188,3 +188,20 @@ def test_instalar_y_desinstalar_de_verdad(tmp_path):
     assert not (casa / ".local" / "share" / "perfilador").exists()
     assert not desktop.exists() and not orden.is_symlink()
     assert perfil.exists()
+
+
+def test_instalar_no_pisa_una_orden_que_no_es_enlace(tmp_path):
+    casa = tmp_path / "casa"
+    orden = casa / ".local" / "bin" / "perfilador"
+    orden.parent.mkdir(parents=True)
+    orden.write_text("#!/bin/sh\necho mio\n")
+    py = tmp_path / "python-falso"
+    py.write_text("#!/bin/sh\nexit 0\n")
+    py.chmod(0o755)
+    env = _entorno(casa)
+    env["PERFILADOR_PYTHON"] = str(py)
+    r = _correr(INSTALAR, casa, env=env)
+    assert r.returncode == 1
+    assert "no es un enlace de Perfilador" in r.stderr
+    assert orden.read_text() == "#!/bin/sh\necho mio\n"
+    assert not (casa / ".local" / "share" / "perfilador").exists()

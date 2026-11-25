@@ -1,5 +1,8 @@
 # archivo: tests/plataforma/test_linux_arbol.py
 import json
+import os
+
+import pytest
 
 from perfilador.plataforma.linux import arbol
 
@@ -85,7 +88,7 @@ def test_respeta_donde_lo_movio_el_usuario(tmp_path):
                  "children": [_ajeno("x.nemo_action"), viejo, _ajeno("y.nemo_action")]}
     ruta.write_text(json.dumps({"toplevel": [_ajeno("perfilador-suelta.nemo_action"),
                                              mis_cosas]}), encoding="utf-8")
-    arbol.actualizar(ruta, [A, E])
+    arbol.actualizar(ruta, [A, E], propios={"perfilador-suelta.nemo_action"})
     datos = _leer(ruta)
     assert len(datos["toplevel"]) == 1          # la suelta propia desaparece
     hijos = datos["toplevel"][0]["children"]
@@ -139,3 +142,60 @@ def test_limpiar_sin_cambios_no_reescribe(tmp_path):
 
 def test_limpiar_sin_archivo(tmp_path):
     arbol.limpiar(tmp_path / "no-existe.json")
+
+
+def test_nodo_ajeno_con_prefijo_sobrevive(tmp_path):
+    ruta = tmp_path / "actions-tree.json"
+    ajeno = _ajeno("perfilador-x.nemo_action")
+    ruta.write_text(json.dumps({"toplevel": [ajeno]}), encoding="utf-8")
+    assert arbol.actualizar(ruta, [A]) is True
+    assert _leer(ruta)["toplevel"] == [ajeno, arbol.submenu([A])]
+    assert arbol.actualizar(ruta, []) is True
+    assert _leer(ruta)["toplevel"] == [ajeno]
+    arbol.limpiar(ruta)
+    assert _leer(ruta)["toplevel"] == [ajeno]
+
+
+def test_propios_se_quitan_a_cualquier_profundidad(tmp_path):
+    ruta = tmp_path / "actions-tree.json"
+    caja = {"uuid": "caja", "type": "submenu", "user-label": "Caja", "user-icon": None,
+            "accelerator": None, "children": [_ajeno("perfilador-p.nemo_action")]}
+    ruta.write_text(json.dumps({"toplevel": [caja]}), encoding="utf-8")
+    arbol.limpiar(ruta, propios={"perfilador-p.nemo_action"})
+    assert _leer(ruta)["toplevel"][0]["children"] == []
+
+
+def test_enlace_simbolico_se_conserva(tmp_path):
+    destino = tmp_path / "dotfiles" / "tree.json"
+    destino.parent.mkdir()
+    destino.write_text(json.dumps({"toplevel": [_ajeno("m.nemo_action")]}),
+                       encoding="utf-8")
+    ruta = tmp_path / "nemo" / "actions-tree.json"
+    ruta.parent.mkdir()
+    ruta.symlink_to(destino)
+    assert arbol.actualizar(ruta, [A]) is True
+    assert ruta.is_symlink() and ruta.resolve() == destino.resolve()
+    assert _leer(destino)["toplevel"][1] == arbol.submenu([A])
+    arbol.limpiar(ruta)
+    assert ruta.is_symlink()
+    assert _leer(destino) == {"toplevel": [_ajeno("m.nemo_action")]}
+
+
+def test_conserva_los_permisos(tmp_path):
+    ruta = tmp_path / "actions-tree.json"
+    ruta.write_text(json.dumps({"toplevel": [_ajeno("m.nemo_action")]}),
+                    encoding="utf-8")
+    ruta.chmod(0o600)
+    arbol.actualizar(ruta, [A])
+    assert os.stat(ruta).st_mode & 0o777 == 0o600
+
+
+def test_si_falla_la_escritura_no_deja_tmp(tmp_path, monkeypatch):
+    ruta = tmp_path / "actions-tree.json"
+
+    def falla(self, *a, **k):
+        raise OSError("disco lleno")
+    monkeypatch.setattr(type(ruta), "replace", falla)
+    with pytest.raises(OSError):
+        arbol.actualizar(ruta, [A])
+    assert not ruta.with_name("actions-tree.json.tmp").exists()
