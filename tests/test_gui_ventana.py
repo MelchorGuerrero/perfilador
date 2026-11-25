@@ -212,3 +212,32 @@ def test_cerrar_guardando_con_errores_avisa(ventana, monkeypatch):
     monkeypatch.setattr(ventana, "_avisar", lambda t: avisos.append(t))
     assert not ventana.close()
     assert len(avisos) == 1
+
+
+def test_duplicar_tras_guardar_con_renombre(ventana, monkeypatch):
+    ventana.formulario.nombre.setText("z")
+    ventana.formulario.dpi.setValue(300)
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "guardar")
+    ventana.duplicar()
+    assert perfiles.listar() == ["b", "z", "z copia"]
+    assert ventana.formulario.perfil().nombre == "z copia"
+
+
+def test_importar_invalido_deja_estado_coherente(ventana, monkeypatch, tmp_path):
+    destino = tmp_path / "a.json"
+    perfiles.exportar("a", destino)
+    def falla(p):
+        raise perfiles.PerfilError("no se pudo guardar")
+
+    monkeypatch.setattr(perfiles, "guardar", falla)
+    avisos = []
+    monkeypatch.setattr(ventana, "_avisar", lambda t: avisos.append(t))
+    monkeypatch.setattr(ventana, "_pedir_ruta_importar", lambda: destino)
+    monkeypatch.setattr(ventana, "_preguntar_reemplazo", lambda nombre: "renombrar")
+    ventana.formulario.dpi.setValue(300)
+    ventana.importar()
+    assert len(avisos) == 1
+    assert ventana.formulario.perfil().nombre == \
+        ventana.lista.currentItem().text().removeprefix(MARCA)
+    assert ventana.formulario.dpi.value() == 72   # el formulario se recargó del disco
+    assert not ventana.sucio()

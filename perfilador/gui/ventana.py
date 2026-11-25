@@ -233,9 +233,10 @@ class VentanaPrincipal(QMainWindow):
     def duplicar(self) -> None:
         if not self._actual:
             return
-        origen = self._actual
-        if not self._salir_confirmado():
+        if not self._puede_salir_del_actual():
             return
+        origen = self._actual   # tras guardar() pudo cambiar por un renombre
+        self._actual = self._guardado = None
         copia = perfiles.duplicar(origen)
         self._sincronizar_acciones()
         self._recargar_lista(elegir=copia.nombre)
@@ -281,6 +282,8 @@ class VentanaPrincipal(QMainWindow):
             perfiles.guardar(p)
         except PerfilError as e:
             self._avisar(f"El perfil importado no es válido: {e.errores or e}")
+            nombres = perfiles.listar()
+            self._recargar_lista(elegir=nombres[0] if nombres else None)
             return
         self._sincronizar_acciones()
         self._recargar_lista(elegir=p.nombre)
