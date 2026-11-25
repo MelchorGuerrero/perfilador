@@ -77,3 +77,7 @@ def test_importar_icc(form, monkeypatch):
 def test_icc_desaparecido_se_conserva(form):
     form.set_perfil(Perfil("p", icc="borrado.icc"))
     assert form.perfil().icc == "borrado.icc"
+
+
+def test_texto_de_la_casilla_del_menu(form):
+    assert form.mostrar_en_finder.text() == "Mostrar en el menú de clic derecho"

@@ -60,7 +60,7 @@ class FormularioPerfil(QWidget):
         self.nombre = QLineEdit()
         self.carpeta_salida = QLineEdit()
         self.carpeta_salida.setPlaceholderText("igual que el nombre")
-        self.mostrar_en_finder = QCheckBox("Mostrar en el menú de Finder")
+        self.mostrar_en_finder = QCheckBox("Mostrar en el menú de clic derecho")
         self._fila(f, "Nombre", self.nombre, "nombre")
         self._fila(f, "Carpeta de salida", self.carpeta_salida, "carpeta_salida")
         f.addRow("", self.mostrar_en_finder)

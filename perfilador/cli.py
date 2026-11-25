@@ -52,6 +52,27 @@ def _cargar_perfil(nombre: str, avisar: bool = False):
     return p
 
 
+def _acciones(que: str) -> int:
+    """Instala o quita las acciones del menú de clic derecho (Finder o Nemo)."""
+    from perfilador import perfiles, plataforma
+    capa = plataforma.actual()
+    try:
+        if que == "quitar":
+            capa.quitar()
+            print(f"Acciones de {capa.NOMBRE_MENU} quitadas")
+            return SALIDA_OK
+        if not perfiles.listar():
+            perfiles.guardar(perfiles.Perfil("cliente1"))
+        escritas = capa.sincronizar(perfiles.cargar_todos())
+    except OSError as e:
+        print(f"perfilador: no se pudieron {que} las acciones de {capa.NOMBRE_MENU}: {e}",
+              file=sys.stderr)
+        return SALIDA_ERRORES
+    donde = f" en {escritas[0].parent}" if escritas else ""
+    print(f"{len(escritas)} acciones de {capa.NOMBRE_MENU} instaladas{donde}")
+    return SALIDA_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     # En macOS esto no hace nada (solo actúa en Windows). El «spawn» dentro de la app
     # empaquetada con py2app queda por resolver en la Fase 2.
@@ -62,12 +83,15 @@ def main(argv: list[str] | None = None) -> int:
     pr = sub.add_parser("procesar", help="procesar imágenes o carpetas con un perfil")
     pr.add_argument("--perfil", required=True)
     pr.add_argument("--gui", action="store_true",
-                    help="mostrar progreso y aviso final (lo usa Finder)")
+                    help="mostrar progreso y aviso final (lo usan Finder y Nemo)")
     pr.add_argument("rutas", nargs="+", type=Path)
     el = sub.add_parser("elegir", help="elegir el perfil en un diálogo y procesar")
     el.add_argument("rutas", nargs="+", type=Path)
     sub.add_parser("perfiles", help="listar perfiles")
     sub.add_parser("editor", help="abrir el editor de perfiles")
+    ac = sub.add_parser("acciones",
+                        help="instalar o quitar las acciones del menú de clic derecho")
+    ac.add_argument("que", choices=["instalar", "quitar"])
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
@@ -89,5 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.orden == "elegir":
         from perfilador.gui.app import elegir_y_procesar
         return elegir_y_procesar(args.rutas)
+    if args.orden == "acciones":
+        return _acciones(args.que)
     from perfilador.gui.app import abrir_editor
     return abrir_editor()

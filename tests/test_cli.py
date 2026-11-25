@@ -4,7 +4,7 @@ import json
 import pytest
 
 from imagenes import foto
-from perfilador import cli, perfiles
+from perfilador import cli, perfiles, plataforma
 from perfilador.perfiles import Perfil
 
 
@@ -100,3 +100,45 @@ def test_ruta_editor(monkeypatch, argv):
 
 def test_help_sale_0(capsys):
     assert cli.main(["--help"]) == 0
+
+
+def _carpeta_acciones(home):
+    return home.parent / "xdg-data" / "nemo" / "actions"
+
+
+def test_acciones_instalar_crea_cliente1(home, capsys):
+    assert cli.main(["acciones", "instalar"]) == 0
+    assert perfiles.listar() == ["cliente1"]
+    carpeta = _carpeta_acciones(home)
+    assert (carpeta / "perfilador-cliente1.nemo_action").is_file()
+    assert (carpeta / "perfilador-elegir.nemo_action").is_file()
+    assert f"2 acciones de Nemo instaladas en {carpeta}" in capsys.readouterr().out
+
+
+def test_acciones_instalar_respeta_los_perfiles(home):
+    perfiles.guardar(Perfil("web"))
+    assert cli.main(["acciones", "instalar"]) == 0
+    assert perfiles.listar() == ["web"]
+    assert (_carpeta_acciones(home) / "perfilador-web.nemo_action").is_file()
+
+
+def test_acciones_quitar(home, capsys):
+    cli.main(["acciones", "instalar"])
+    assert cli.main(["acciones", "quitar"]) == 0
+    assert not list(_carpeta_acciones(home).glob("perfilador-*"))
+    assert not (home.parent / "xdg-config" / "nemo" / "actions-tree.json").exists()
+    assert "Acciones de Nemo quitadas" in capsys.readouterr().out
+
+
+def test_acciones_oserror(monkeypatch, capsys):
+    def roto(_):
+        raise OSError("sin permiso")
+
+    monkeypatch.setattr(plataforma.actual(), "sincronizar", roto)
+    assert cli.main(["acciones", "instalar"]) == 1
+    assert "sin permiso" in capsys.readouterr().err
+
+
+def test_acciones_sin_subaccion_es_error_de_uso():
+    assert cli.main(["acciones"]) == 2
+    assert cli.main(["acciones", "otra"]) == 2

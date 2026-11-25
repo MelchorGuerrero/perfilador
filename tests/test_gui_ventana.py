@@ -8,6 +8,10 @@ from perfilador.gui.ventana import MARCA, VentanaPrincipal
 from perfilador.perfiles import Perfil
 
 
+def _acciones(home):
+    return home.parent / "xdg-data" / "nemo" / "actions"
+
+
 def _nombres(v):
     return [v.lista.item(i).text() for i in range(v.lista.count())]
 
@@ -47,7 +51,7 @@ def test_editar_marca_y_guardar(ventana, home):
     ventana.boton_guardar.click()
     assert perfiles.cargar("a").dpi == 300
     assert _nombres(ventana) == ["a", "b"]
-    assert (home.parent / "Services" / "Perfilador - a.workflow").is_dir()
+    assert (_acciones(home) / "perfilador-a.nemo_action").is_file()
 
 
 def test_errores_bloquean_guardar(ventana):
@@ -66,9 +70,8 @@ def test_renombrar_al_guardar(ventana, home):
     ventana.formulario.nombre.setText("cliente1")
     ventana.guardar()
     assert perfiles.listar() == ["b", "cliente1"]
-    servicios = home.parent / "Services"
-    assert not (servicios / "Perfilador - a.workflow").exists()
-    assert (servicios / "Perfilador - cliente1.workflow").exists()
+    assert not (_acciones(home) / "perfilador-a.nemo_action").exists()
+    assert (_acciones(home) / "perfilador-cliente1.nemo_action").is_file()
 
 
 def test_cambiar_de_perfil_con_cambios(ventana, monkeypatch):
@@ -199,9 +202,8 @@ def test_borrar_el_ultimo_sincroniza_el_recreado(qtbot, monkeypatch, home):
     monkeypatch.setattr(v, "_confirmar", lambda texto: True)
     v.borrar()
     assert perfiles.listar() == ["cliente1"]
-    servicios = home.parent / "Services"
-    assert (servicios / "Perfilador - cliente1.workflow").is_dir()
-    assert not (servicios / "Perfilador - solo.workflow").exists()
+    assert (_acciones(home) / "perfilador-cliente1.nemo_action").is_file()
+    assert not (_acciones(home) / "perfilador-solo.nemo_action").exists()
 
 
 def test_cerrar_guardando_con_errores_avisa(ventana, monkeypatch):
@@ -284,3 +286,17 @@ def test_quitar_acciones_oserror_avisa(ventana, monkeypatch):
     monkeypatch.setattr(plataforma.actual(), "quitar", roto)
     ventana._quitar_acciones()
     assert len(avisos) == 1 and "sin permiso" in avisos[0]
+
+
+def test_menu_lleva_el_nombre_del_gestor(ventana):
+    menu = ventana.menuBar().actions()[0]
+    assert menu.text() == "Nemo"
+    textos = [a.text() for a in menu.menu().actions()]
+    assert textos == ["Reinstalar acciones de Nemo", "Quitar acciones de Nemo"]
+
+
+def test_quitar_acciones_desde_el_menu(ventana, home):
+    ventana._sincronizar_acciones()   # la fixture no sincroniza al arrancar (ya hay perfiles)
+    assert (_acciones(home) / "perfilador-elegir.nemo_action").exists()
+    ventana._quitar_acciones()
+    assert not list(_acciones(home).glob("perfilador-*"))

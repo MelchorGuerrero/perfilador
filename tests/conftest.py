@@ -21,7 +21,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("PERFILADOR_SERVICES_DIR", str(tmp_path / "Services"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
-    monkeypatch.setenv("PERFILADOR_PLATAFORMA", "mac")  # la Task 4 lo cambia a "linux"
+    monkeypatch.setenv("PERFILADOR_PLATAFORMA", "linux")
     return h
 
 
