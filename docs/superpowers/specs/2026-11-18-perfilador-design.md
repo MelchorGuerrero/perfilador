@@ -35,7 +35,7 @@ la variable de entorno `PERFILADOR_HOME` (usada por los tests).
 | | `nombre` | texto; único; caracteres válidos para nombre de archivo |
 | | `carpeta_salida` | texto; por defecto igual a `nombre` |
 | | `mostrar_en_finder` | bool, por defecto `true` |
-| Formato | `formato` | `origen` · `jpeg` · `png` · `tiff` · `webp` · `heic` |
+| Formato | `formato` | `origen` · `jpeg` · `png` · `tiff` · `webp` · `heic` (`jpeg` se muestra «JPG» y siempre sale con extensión `.jpg`) |
 | Tamaño | `ancho`, `alto` | número > 0 o `null` |
 | | `unidad` | `px` · `cm` · `in` |
 | | `no_ampliar` | bool; si es `true` la imagen nunca se agranda |

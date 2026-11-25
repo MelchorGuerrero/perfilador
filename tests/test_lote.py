@@ -175,3 +175,11 @@ def test_formato_origen_raw_va_a_tiff(tmp_path):
     raw.write_bytes(b"raw")
     tareas = lote.planificar(Perfil("c", formato="origen"), [raw])
     assert tareas[0].destino.name == "a.tif"
+
+
+def test_jpeg_siempre_sale_con_extension_jpg(tmp_path):
+    a = foto(tmp_path / "F" / "a.jpeg")
+    b = foto(tmp_path / "F" / "b.JPEG")
+    for formato in ("jpeg", "origen"):
+        tareas = lote.planificar(Perfil("c", formato=formato), [a, b])
+        assert [t.destino.name for t in tareas] == ["a.jpg", "b.jpg"]

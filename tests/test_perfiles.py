@@ -274,3 +274,8 @@ def test_recortar_sin_escalar_es_valido():
 
 def test_version_3():
     assert perfiles.VERSION == 3
+
+
+def test_mensaje_cmyk_dice_jpg(icc_fogra):
+    assert perfiles.validar(Perfil("p", icc=icc_fogra, formato="png"))["icc"] == \
+        "Un perfil CMYK solo se admite con JPG o TIFF"

@@ -167,3 +167,8 @@ def test_icc_desde_imagen_cancelado(form, monkeypatch):
     monkeypatch.setattr(form, "_pedir_imagen_icc", lambda: None)
     form.boton_icc_imagen.click()
     assert form.perfil().icc == "srgb"
+
+
+def test_formato_jpeg_se_muestra_como_jpg(form):
+    i = form.formato.findData("jpeg")
+    assert form.formato.itemText(i) == "JPG"

@@ -14,7 +14,7 @@ from perfilador.geometria import ANCLAS
 from perfilador.perfiles import ORIGEN, Perfil
 
 IGUAL = "Igual al origen"
-FORMATOS = [(ORIGEN, IGUAL), ("jpeg", "JPEG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"),
+FORMATOS = [(ORIGEN, IGUAL), ("jpeg", "JPG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"),
             ("heic", "HEIC")]
 UNIDADES = [("px", "px"), ("cm", "cm"), ("in", "pulgadas")]
 ENCUADRES = [(ORIGEN, IGUAL), ("recortar", "Recortar para llenar"),

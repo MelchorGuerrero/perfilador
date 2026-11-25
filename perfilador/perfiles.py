@@ -154,7 +154,7 @@ def validar(p: Perfil) -> dict[str, str]:
             esp = color.espacio(p.icc)
             # Con formato «origen», la imagen que no admita CMYK sale en TIFF.
             if esp == "CMYK" and bien("formato") and p.formato not in FORMATOS_CMYK + (ORIGEN,):
-                e["icc"] = "Un perfil CMYK solo se admite con JPEG o TIFF"
+                e["icc"] = "Un perfil CMYK solo se admite con JPG o TIFF"
             elif esp not in ("RGB", "CMYK"):
                 e["icc"] = f"Perfil {esp} no admitido; usa uno RGB o CMYK"
         except color.ColorError as err:
