@@ -1,0 +1,122 @@
+# archivo: tests/test_perfiles.py
+import json
+
+import pytest
+
+from perfilador import color, perfiles, rutas
+from perfilador.perfiles import Perfil, PerfilError
+
+
+def test_perfil_por_defecto_es_valido():
+    assert perfiles.validar(Perfil("cliente1")) == {}
+
+
+def test_nombre_salida():
+    assert Perfil("cliente1").nombre_salida == "cliente1"
+    assert Perfil("cliente1", carpeta_salida="entrega").nombre_salida == "entrega"
+
+
+@pytest.mark.parametrize("nombre", ["", " a", ".oculto", "a/b", "a:b", "x" * 65])
+def test_nombres_invalidos(nombre):
+    assert "nombre" in perfiles.validar(Perfil(nombre))
+
+
+@pytest.mark.parametrize("cambios,campo", [
+    ({"encuadre": "recortar", "alto": None}, "alto"),
+    ({"encuadre": "encajar", "ancho": None}, "ancho"),
+    ({"encuadre": "limitar", "ancho": None, "alto": None}, "ancho"),
+    ({"ancho": 0}, "ancho"),
+    ({"relleno": "blanco"}, "relleno"),
+    ({"dpi": 0}, "dpi"),
+    ({"calidad": 101}, "calidad"),
+    ({"compresion_png": 10}, "compresion_png"),
+    ({"formato": "gif"}, "formato"),
+    ({"icc": "nada.icc"}, "icc"),
+    ({"ancla": "medio"}, "ancla"),
+])
+def test_reglas(cambios, campo):
+    assert campo in perfiles.validar(Perfil("p", **cambios))
+
+
+def test_limitar_con_un_solo_lado_es_valido():
+    assert perfiles.validar(Perfil("p", encuadre="limitar", ancho=None, alto=500)) == {}
+
+
+def test_cmyk_solo_jpeg_o_tiff(icc_fogra):
+    assert perfiles.validar(Perfil("p", icc=icc_fogra, formato="jpeg")) == {}
+    assert perfiles.validar(Perfil("p", icc=icc_fogra, formato="tiff")) == {}
+    for f in ("png", "webp", "heic"):
+        assert "icc" in perfiles.validar(Perfil("p", icc=icc_fogra, formato=f))
+
+
+def test_guardar_y_cargar():
+    p = Perfil("cliente1", formato="png", ancho=20, alto=25, unidad="cm", dpi=300,
+               autor="Yo", copyright="© Yo")
+    perfiles.guardar(p)
+    assert (rutas.perfiles_dir() / "cliente1.json").is_file()
+    assert perfiles.cargar("cliente1") == p
+    assert perfiles.listar() == ["cliente1"]
+
+
+def test_guardar_rechaza_invalido():
+    with pytest.raises(PerfilError) as e:
+        perfiles.guardar(Perfil("p", dpi=0))
+    assert "dpi" in e.value.errores
+
+
+def test_version_futura_rechazada():
+    (rutas.perfiles_dir() / "x.json").write_text(json.dumps({"nombre": "x", "version": 99}))
+    with pytest.raises(PerfilError):
+        perfiles.cargar("x")
+
+
+def test_version_antigua_y_claves_desconocidas():
+    (rutas.perfiles_dir() / "x.json").write_text(
+        json.dumps({"nombre": "x", "formato": "png", "campo_viejo": 1}))
+    p = perfiles.cargar("x")
+    assert p.formato == "png" and p.version == perfiles.VERSION
+
+
+def test_cargar_todos_omite_danados():
+    perfiles.guardar(Perfil("bueno"))
+    (rutas.perfiles_dir() / "malo.json").write_text("{no json")
+    assert [p.nombre for p in perfiles.cargar_todos()] == ["bueno"]
+
+
+def test_renombrar_borrar_duplicar():
+    perfiles.guardar(Perfil("a"))
+    perfiles.renombrar("a", "b")
+    assert perfiles.listar() == ["b"]
+    copia = perfiles.duplicar("b")
+    assert copia.nombre == "b copia"
+    assert perfiles.duplicar("b").nombre == "b copia 2"
+    perfiles.borrar("b")
+    assert perfiles.listar() == ["b copia", "b copia 2"]
+
+
+def test_renombrar_a_existente_falla():
+    perfiles.guardar(Perfil("a"))
+    perfiles.guardar(Perfil("b"))
+    with pytest.raises(PerfilError):
+        perfiles.renombrar("a", "b")
+
+
+def test_exportar_e_importar_con_icc(tmp_path, icc_adobe, monkeypatch):
+    perfiles.guardar(Perfil("cliente1", icc=icc_adobe))
+    destino = tmp_path / "cliente1.json"
+    perfiles.exportar("cliente1", destino)
+    assert "icc_embebido" in json.loads(destino.read_text())
+    # Otro equipo: biblioteca vacía
+    monkeypatch.setenv("PERFILADOR_HOME", str(tmp_path / "otro"))
+    p = perfiles.leer_exportado(destino)
+    assert p.icc == icc_adobe
+    assert color.listar_icc() == [icc_adobe]
+    assert perfiles.listar() == []  # leer no guarda
+
+
+def test_exportar_srgb_sin_icc(tmp_path):
+    perfiles.guardar(Perfil("web"))
+    destino = tmp_path / "web.json"
+    perfiles.exportar("web", destino)
+    assert "icc_embebido" not in json.loads(destino.read_text())
+    assert perfiles.leer_exportado(destino).icc == "srgb"
