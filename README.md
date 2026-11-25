@@ -55,6 +55,9 @@ Formato, encuadre, DPI y perfil ICC admiten **«Igual al origen»**: ese aspecto
 Con formato «origen», RAW sale en TIFF y BMP/GIF en PNG. Con ICC «origen» no hay conversión de
 color; CMYK y gris se conservan salvo que el formato de salida no los admita (entonces, sRGB).
 
+En el editor, **Perfil ICC → «Desde imagen…»** añade a la biblioteca el perfil ICC incrustado en
+una foto (Adobe RGB, Display P3, un CMYK de imprenta…). Si la imagen no lleva perfil, se avisa.
+
 Datos: `~/.config/perfilador/` en Linux y `~/Library/Application Support/Perfilador/` en macOS.
 
 ## Limitaciones conocidas

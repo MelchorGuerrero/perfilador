@@ -140,3 +140,30 @@ def test_recortar_sin_escalar_muestra_ancla_y_relleno(form):
     assert not form._f_formato.isRowVisible(form._fila_no_ampliar)
     assert form.radios_encuadre["recortar_sin_escalar"].text() == "Recortar sin escalar"
     assert form.perfil().encuadre == "recortar_sin_escalar"
+
+
+def test_icc_desde_imagen(form, monkeypatch, tmp_path):
+    from conftest import ADOBE
+    from imagenes import foto
+    src = foto(tmp_path / "a.jpg", icc_profile=ADOBE.read_bytes())
+    monkeypatch.setattr(form, "_pedir_imagen_icc", lambda: src)
+    assert form.boton_icc_imagen.text() == "Desde imagen…"
+    form.boton_icc_imagen.click()
+    assert form.perfil().icc == "Compatible with Adobe RGB (1998).icc"
+
+
+def test_icc_desde_imagen_sin_perfil_avisa(form, monkeypatch, tmp_path):
+    from imagenes import foto
+    src = foto(tmp_path / "a.png")
+    monkeypatch.setattr(form, "_pedir_imagen_icc", lambda: src)
+    form.set_perfil(Perfil("p"))
+    form.boton_icc_imagen.click()
+    assert "no tiene perfil ICC" in form.errores["icc"].text()
+    assert not form.errores["icc"].isHidden()
+    assert form.perfil().icc == "srgb"
+
+
+def test_icc_desde_imagen_cancelado(form, monkeypatch):
+    monkeypatch.setattr(form, "_pedir_imagen_icc", lambda: None)
+    form.boton_icc_imagen.click()
+    assert form.perfil().icc == "srgb"

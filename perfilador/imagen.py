@@ -4,6 +4,7 @@ import contextlib
 import dataclasses
 import io
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -310,3 +311,34 @@ def _para_mostrar(img: Image.Image, icc: bytes | None) -> Image.Image:
     if img.mode in ("RGB", "RGBA"):
         return img.convert("RGB")
     return color.a_srgb(img.convert(img.mode[0] if img.mode == "LA" else img.mode), icc)
+
+
+# --- Extraer el perfil ICC incrustado en una imagen ---------------------------------------
+_NOMBRE_ICC_INVALIDO = re.compile(r'[/:\\\x00-\x1f]')
+
+
+def nombre_de_icc(descripcion: str) -> str:
+    """Nombre de archivo seguro para la biblioteca a partir de la descripción del perfil."""
+    nombre = _NOMBRE_ICC_INVALIDO.sub("-", descripcion.strip()).lstrip(". ")[:60].strip()
+    return f"{nombre or 'perfil'}.icc"
+
+
+def importar_icc_de(ruta: Path) -> str:
+    """Copia a la biblioteca el ICC incrustado en una imagen y devuelve su nombre.
+    Si ya hay uno idéntico se reutiliza."""
+    ruta = Path(ruta)
+    sin_perfil = ImagenError("La imagen no tiene perfil ICC incrustado")
+    if ruta.suffix.lower() in EXT_RAW:
+        raise sin_perfil
+    try:
+        with Image.open(ruta) as img:
+            datos = img.info.get("icc_profile")
+    except Exception as e:  # noqa: BLE001 - cualquier fallo de lectura es un error de imagen
+        raise ImagenError(f"No se pudo abrir: {e}") from e
+    if not datos:
+        raise sin_perfil
+    try:
+        descripcion = ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(datos)))
+        return color.instalar_icc_bytes(nombre_de_icc(descripcion), datos)
+    except (OSError, ImageCms.PyCMSError, color.ColorError) as e:
+        raise ImagenError(f"El perfil ICC incrustado no es válido: {e}") from e

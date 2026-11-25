@@ -330,3 +330,53 @@ def test_recortar_sin_escalar_conserva_la_resolucion(tmp_path):
     out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.png"))
     assert out.size == (100, 100)
     assert out.tobytes() == original.crop((100, 50, 200, 150)).tobytes()
+
+
+# --- Extraer el perfil ICC de una imagen ---
+
+@pytest.mark.parametrize("descripcion,nombre", [
+    ("Display P3", "Display P3.icc"),
+    ("Mi perfil: v2/b\\c", "Mi perfil- v2-b-c.icc"),
+    ("  ..raro\n", "raro.icc"),
+    ("", "perfil.icc"),
+    ("x" * 100, "x" * 60 + ".icc"),
+])
+def test_nombre_de_icc(descripcion, nombre):
+    assert imagen.nombre_de_icc(descripcion) == nombre
+
+
+def test_importar_icc_de_imagen(tmp_path):
+    from perfilador import color, rutas
+    src = foto(tmp_path / "a.jpg", icc_profile=ADOBE.read_bytes())
+    nombre = imagen.importar_icc_de(src)
+    assert nombre == "Compatible with Adobe RGB (1998).icc"
+    assert (rutas.icc_dir() / nombre).read_bytes() == ADOBE.read_bytes()
+    assert imagen.importar_icc_de(src) == nombre      # el mismo perfil se reutiliza
+    assert color.listar_icc() == [nombre]
+
+
+def test_importar_icc_cmyk_de_tiff(tmp_path):
+    from perfilador import color
+    src = foto(tmp_path / "a.tif", modo="CMYK", color=(0, 0, 0, 0),
+               icc_profile=FOGRA.read_bytes())
+    nombre = imagen.importar_icc_de(src)
+    assert nombre == "FOGRA39L Coated.icc" and color.espacio(nombre) == "CMYK"
+
+
+def test_importar_icc_de_imagen_sin_perfil(tmp_path):
+    with pytest.raises(imagen.ImagenError, match="no tiene perfil ICC"):
+        imagen.importar_icc_de(foto(tmp_path / "a.png"))
+
+
+def test_importar_icc_de_raw(tmp_path):
+    raw = tmp_path / "a.nef"
+    raw.write_bytes(b"raw")
+    with pytest.raises(imagen.ImagenError, match="no tiene perfil ICC"):
+        imagen.importar_icc_de(raw)
+
+
+def test_importar_icc_de_archivo_danado(tmp_path):
+    malo = tmp_path / "malo.jpg"
+    malo.write_bytes(b"no es una imagen")
+    with pytest.raises(imagen.ImagenError):
+        imagen.importar_icc_de(malo)

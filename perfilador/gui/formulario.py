@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
                                QLineEdit, QPushButton, QRadioButton, QSpinBox, QToolButton,
                                QVBoxLayout, QWidget)
 
-from perfilador import color
+from perfilador import color, imagen
 from perfilador.geometria import ANCLAS
 from perfilador.perfiles import ORIGEN, Perfil
 
@@ -141,8 +141,11 @@ class FormularioPerfil(QWidget):
         fila_icc = QHBoxLayout()
         self.icc = QComboBox()
         self.boton_importar_icc = QPushButton("Importar .icc…")
+        self.boton_icc_imagen = QPushButton("Desde imagen…")
+        self.boton_icc_imagen.setToolTip("Añade el perfil ICC incrustado en una imagen")
         fila_icc.addWidget(self.icc, 1)
         fila_icc.addWidget(self.boton_importar_icc)
+        fila_icc.addWidget(self.boton_icc_imagen)
         self.info_icc = QLabel()
         self.intento = _combo(INTENTOS)
         self.punto_negro = QCheckBox("Compensación de punto negro")
@@ -177,6 +180,7 @@ class FormularioPerfil(QWidget):
         self.grupo_ancla.buttonToggled.connect(self._al_cambiar)
         self.boton_relleno.clicked.connect(self._elegir_relleno)
         self.boton_importar_icc.clicked.connect(self._importar_icc)
+        self.boton_icc_imagen.clicked.connect(self._icc_desde_imagen)
         self.set_perfil(Perfil("perfil"))
 
     # --- construcción -------------------------------------------------------
@@ -319,15 +323,27 @@ class FormularioPerfil(QWidget):
                                               "Perfiles ICC (*.icc *.icm)")
         return Path(ruta) if ruta else None
 
+    def _pedir_imagen_icc(self) -> Path | None:
+        patrones = " ".join(f"*{e}" for e in sorted(imagen.EXT_IMAGEN - imagen.EXT_RAW))
+        ruta, _ = QFileDialog.getOpenFileName(self, "Perfil ICC de una imagen", "",
+                                              f"Imágenes ({patrones})")
+        return Path(ruta) if ruta else None
+
     def _importar_icc(self) -> None:
-        ruta = self._pedir_archivo_icc()
+        self._añadir_icc(self._pedir_archivo_icc(), color.importar_icc)
+
+    def _icc_desde_imagen(self) -> None:
+        self._añadir_icc(self._pedir_imagen_icc(), imagen.importar_icc_de)
+
+    def _añadir_icc(self, ruta: Path | None, importar) -> None:
         if not ruta:
             return
         try:
-            nombre = color.importar_icc(ruta)
-        except (color.ColorError, OSError) as e:
+            nombre = importar(ruta)
+        except (color.ColorError, imagen.ImagenError, OSError) as e:
             self.errores["icc"].setText(str(e))
             self.errores["icc"].setVisible(True)
             return
+        self.errores["icc"].setVisible(False)
         self.recargar_icc(elegir=nombre)
         self._al_cambiar()

@@ -158,8 +158,11 @@ Ventana principal con dos columnas:
   extrae a `icc/`. Si el nombre ya existe al importar, se pregunta si reemplazar o renombrar.
 - **Derecha:** formulario por grupos (Formato y tamaño, Encuadre, Color, Metadatos, Finder).
   Controles dependientes: la calidad cambia según el formato, el ancla solo se ve con `recortar`
-  y el relleno solo con `encajar`. Botón «Importar .icc…» que muestra su descripción y si es
-  RGB o CMYK.
+  y `recortar_sin_escalar`, y el relleno con `encajar` y `recortar_sin_escalar`. Botón
+  «Importar .icc…» que muestra su descripción y si es RGB o CMYK. Botón «Desde imagen…»: copia a
+  `icc/` el perfil incrustado en una imagen (nombre a partir de su descripción; si ya hay uno
+  idéntico se reutiliza) y lo selecciona; si la imagen no lleva perfil (RAW, muchos PNG) avisa
+  junto al campo.
 - **Validación en vivo:** los errores se muestran junto al campo; «Guardar» se desactiva mientras
   haya errores.
 - **Cambios sin guardar:** marca `•` en la lista; aviso al cambiar de perfil o cerrar.
