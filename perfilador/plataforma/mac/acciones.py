@@ -16,6 +16,24 @@ from pathlib import Path
 PREFIJO_ARCHIVO = "Perfilador - "
 GENERICA = "Perfilador…"
 EJECUTABLE_POR_DEFECTO = "/Applications/Perfilador.app/Contents/MacOS/perfilador"
+MENSAJE_FUERA = ("Mueve Perfilador.app a la carpeta Aplicaciones y ábrela desde allí "
+                 "para instalar las Acciones rápidas.")
+
+
+class FueraDeAplicaciones(OSError):
+    """La app empaquetada se ejecuta fuera de Aplicaciones (desde el .dmg o trasladada por
+    la cuarentena de macOS): las acciones apuntarían a una ruta que desaparece."""
+
+
+def comprobar_ubicacion() -> None:
+    """En la app empaquetada, exige estar en /Applications o ~/Applications.
+    PERFILADOR_EXEC (pruebas y prueba de humo) y el código sin empaquetar no se comprueban."""
+    if os.environ.get("PERFILADOR_EXEC") or not getattr(sys, "frozen", False):
+        return
+    exe = Path(sys.executable)
+    if not any(exe.is_relative_to(c) for c in (Path("/Applications"),
+                                               Path.home() / "Applications")):
+        raise FueraDeAplicaciones(MENSAJE_FUERA)
 
 
 def dir_servicios() -> Path | None:
@@ -146,6 +164,7 @@ def sincronizar(perfiles) -> list[Path]:
     carpeta = dir_servicios()
     if carpeta is None:
         return []
+    comprobar_ubicacion()
     carpeta.mkdir(parents=True, exist_ok=True)
     for p in _propias(carpeta):
         shutil.rmtree(p)

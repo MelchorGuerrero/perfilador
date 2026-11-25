@@ -1,5 +1,6 @@
 # archivo: tests/test_cli.py
 import json
+import sys
 
 import pytest
 
@@ -142,3 +143,13 @@ def test_acciones_oserror(monkeypatch, capsys):
 def test_acciones_sin_subaccion_es_error_de_uso():
     assert cli.main(["acciones"]) == 2
     assert cli.main(["acciones", "otra"]) == 2
+
+
+def test_acciones_instalar_fuera_de_aplicaciones(monkeypatch, capsys):
+    monkeypatch.setenv("PERFILADOR_PLATAFORMA", "mac")
+    monkeypatch.delenv("PERFILADOR_EXEC", raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable",
+                        "/Volumes/Perfilador/Perfilador.app/Contents/MacOS/perfilador")
+    assert cli.main(["acciones", "instalar"]) == cli.SALIDA_ERRORES
+    assert "Mueve Perfilador.app a la carpeta Aplicaciones" in capsys.readouterr().err

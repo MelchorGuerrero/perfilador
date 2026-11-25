@@ -1,5 +1,8 @@
 # archivo: tests/plataforma/test_mac.py
 import plistlib
+import sys
+
+import pytest
 
 from perfilador.plataforma.mac import acciones, sistema
 from perfilador.perfiles import Perfil
@@ -126,3 +129,55 @@ def test_ejecutable_orden(monkeypatch):
     assert acciones.ejecutable() == "/App/Contents/MacOS/perfilador"
     monkeypatch.setenv("PERFILADOR_EXEC", "/otro")
     assert acciones.ejecutable() == "/otro"
+
+
+APP = "/Applications/Perfilador.app/Contents/MacOS/perfilador"
+
+
+@pytest.fixture
+def congelada(monkeypatch, tmp_path):
+    """Simula la app empaquetada: sys.frozen y un HOME propio. Devuelve una función que
+    fija sys.executable."""
+    monkeypatch.delenv("PERFILADOR_EXEC", raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "casa"))
+
+    def poner(ruta: str) -> None:
+        monkeypatch.setattr(sys, "executable", ruta)
+    return poner
+
+
+@pytest.mark.parametrize("ruta", [
+    APP, "{casa}/Applications/Perfilador.app/Contents/MacOS/perfilador"])
+def test_congelada_en_aplicaciones_instala(congelada, tmp_path, ruta):
+    congelada(ruta.format(casa=tmp_path / "casa"))
+    assert len(acciones.sincronizar([Perfil("cliente1")])) == 2
+
+
+@pytest.mark.parametrize("ruta", [
+    "/Volumes/Perfilador/Perfilador.app/Contents/MacOS/perfilador",
+    "/private/var/folders/xy/T/AppTranslocation/ABCD/d/Perfilador.app/Contents/MacOS/perfilador",
+    "/Applications-falsa/Perfilador.app/Contents/MacOS/perfilador",
+])
+def test_congelada_fuera_de_aplicaciones_no_instala(congelada, tmp_path, ruta):
+    congelada(ruta)
+    with pytest.raises(acciones.FueraDeAplicaciones, match="Mueve Perfilador.app"):
+        acciones.sincronizar([Perfil("cliente1")])
+    assert not (tmp_path / "Services").exists()
+
+
+def test_sin_congelar_no_se_comprueba(monkeypatch):
+    monkeypatch.delenv("PERFILADOR_EXEC", raising=False)
+    monkeypatch.setattr(sys, "executable", "/Volumes/x/bin/python")
+    assert len(acciones.sincronizar([Perfil("a")])) == 2
+
+
+def test_perfilador_exec_desactiva_la_comprobacion(congelada, monkeypatch):
+    congelada("/Volumes/Perfilador/Perfilador.app/Contents/MacOS/perfilador")
+    monkeypatch.setenv("PERFILADOR_EXEC", "/tmp/perfilador")
+    assert len(acciones.sincronizar([Perfil("a")])) == 2
+
+
+def test_fuera_de_aplicaciones_es_oserror():
+    # Los llamadores (editor y CLI) ya capturan OSError y muestran el mensaje.
+    assert issubclass(acciones.FueraDeAplicaciones, OSError)

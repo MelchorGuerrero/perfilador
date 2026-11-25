@@ -74,8 +74,8 @@ def _acciones(que: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    # En macOS esto no hace nada (solo actúa en Windows). El «spawn» dentro de la app
-    # empaquetada con py2app queda por resolver en la Fase 2.
+    # Necesario en la app empaquetada con PyInstaller: los procesos hijos del lote
+    # (contexto «spawn») arrancan con este mismo ejecutable y aquí se desvían a su trabajo.
     multiprocessing.freeze_support()
     ap = argparse.ArgumentParser(prog="perfilador",
                                  description="Transforma imágenes según perfiles.")
