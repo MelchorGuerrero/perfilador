@@ -3,6 +3,7 @@
 import base64
 import dataclasses
 import json
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,53 +71,88 @@ def validar_nombre(nombre: str) -> str | None:
     return None
 
 
+def _es_entero(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _es_numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _errores_de_tipo(p: Perfil) -> dict[str, str]:
+    e: dict[str, str] = {}
+    for campo in ("nombre", "formato", "unidad", "encuadre", "ancla", "relleno", "icc",
+                  "intento", "compresion_tiff", "metadatos"):
+        if not isinstance(getattr(p, campo), str):
+            e[campo] = "Tipo no válido"
+    for campo in ("carpeta_salida", "autor", "copyright"):
+        v = getattr(p, campo)
+        if v is not None and not isinstance(v, str):
+            e[campo] = "Tipo no válido"
+    for campo in ("mostrar_en_finder", "no_ampliar", "punto_negro"):
+        if not isinstance(getattr(p, campo), bool):
+            e[campo] = "Tipo no válido"
+    for campo in ("ancho", "alto"):
+        v = getattr(p, campo)
+        if v is not None and not _es_numero(v):
+            e[campo] = "Tipo no válido"
+    for campo in ("dpi", "calidad", "compresion_png"):
+        if not _es_entero(getattr(p, campo)):
+            e[campo] = "Tipo no válido"
+    return e
+
+
 def validar(p: Perfil) -> dict[str, str]:
     """Errores por campo; un diccionario vacío significa perfil válido."""
-    e: dict[str, str] = {}
-    if msg := validar_nombre(p.nombre):
+    e = _errores_de_tipo(p)
+    bien = lambda *campos: all(c not in e for c in campos)  # noqa: E731
+    if bien("nombre") and (msg := validar_nombre(p.nombre)):
         e["nombre"] = msg
-    if p.carpeta_salida is not None and (msg := validar_nombre(p.carpeta_salida)):
+    if bien("carpeta_salida") and p.carpeta_salida is not None \
+            and (msg := validar_nombre(p.carpeta_salida)):
         e["carpeta_salida"] = msg.replace("El nombre", "La carpeta")
-    if p.formato not in FORMATOS:
+    if bien("formato") and p.formato not in FORMATOS:
         e["formato"] = "Formato no admitido"
-    if p.unidad not in UNIDADES:
+    if bien("unidad") and p.unidad not in UNIDADES:
         e["unidad"] = "Unidad no admitida"
-    if p.encuadre not in ENCUADRES:
+    if bien("encuadre") and p.encuadre not in ENCUADRES:
         e["encuadre"] = "Encuadre no admitido"
-    if p.ancla not in ANCLAS:
+    if bien("ancla") and p.ancla not in ANCLAS:
         e["ancla"] = "Ancla no admitida"
     for campo in ("ancho", "alto"):
         v = getattr(p, campo)
-        if v is not None and not v > 0:
+        if bien(campo) and v is not None and not v > 0:
             e[campo] = "Debe ser mayor que 0"
-    if p.encuadre in ("recortar", "encajar"):
+    if bien("encuadre") and p.encuadre in ("recortar", "encajar"):
         for campo in ("ancho", "alto"):
             if getattr(p, campo) is None:
                 e.setdefault(campo, "Obligatorio para recortar o encajar")
-    elif p.encuadre == "limitar" and p.ancho is None and p.alto is None:
+    elif bien("encuadre", "ancho", "alto") and p.encuadre == "limitar" \
+            and p.ancho is None and p.alto is None:
         e["ancho"] = "Indica al menos el ancho o el alto"
-    if not _HEX.match(p.relleno or ""):
+    if bien("relleno") and not _HEX.match(p.relleno or ""):
         e["relleno"] = "Usa un color #RRGGBB"
-    if not (isinstance(p.dpi, int) and p.dpi > 0):
+    if bien("dpi") and not p.dpi > 0:
         e["dpi"] = "Debe ser un entero mayor que 0"
-    if p.intento not in INTENTOS:
+    if bien("intento") and p.intento not in INTENTOS:
         e["intento"] = "Intento no admitido"
-    if not 1 <= p.calidad <= 100:
+    if bien("calidad") and not 1 <= p.calidad <= 100:
         e["calidad"] = "Entre 1 y 100"
-    if not 0 <= p.compresion_png <= 9:
+    if bien("compresion_png") and not 0 <= p.compresion_png <= 9:
         e["compresion_png"] = "Entre 0 y 9"
-    if p.compresion_tiff not in COMPRESIONES_TIFF:
+    if bien("compresion_tiff") and p.compresion_tiff not in COMPRESIONES_TIFF:
         e["compresion_tiff"] = "Compresión no admitida"
-    if p.metadatos not in METADATOS:
+    if bien("metadatos") and p.metadatos not in METADATOS:
         e["metadatos"] = "Opción no admitida"
-    try:
-        esp = color.espacio(p.icc)
-        if esp == "CMYK" and p.formato not in FORMATOS_CMYK:
-            e["icc"] = "Un perfil CMYK solo se admite con JPEG o TIFF"
-        elif esp not in ("RGB", "CMYK"):
-            e["icc"] = f"Perfil {esp} no admitido; usa uno RGB o CMYK"
-    except color.ColorError as err:
-        e["icc"] = str(err)
+    if bien("icc"):
+        try:
+            esp = color.espacio(p.icc)
+            if esp == "CMYK" and bien("formato") and p.formato not in FORMATOS_CMYK:
+                e["icc"] = "Un perfil CMYK solo se admite con JPEG o TIFF"
+            elif esp not in ("RGB", "CMYK"):
+                e["icc"] = f"Perfil {esp} no admitido; usa uno RGB o CMYK"
+        except color.ColorError as err:
+            e["icc"] = str(err)
     return e
 
 
@@ -126,7 +162,11 @@ def a_dict(p: Perfil) -> dict:
 
 def desde_dict(d: dict) -> Perfil:
     """Crea un perfil desde JSON, migrando versiones antiguas e ignorando claves desconocidas."""
+    if not isinstance(d, dict):
+        raise PerfilError("El archivo del perfil no tiene el formato esperado")
     version = d.get("version", 1)
+    if not _es_entero(version):
+        raise PerfilError("La versión del perfil no es válida")
     if version > VERSION:
         raise PerfilError(f"El perfil usa la versión {version}; esta app admite hasta la {VERSION}. "
                           "Actualiza Perfilador.")
@@ -157,7 +197,7 @@ def cargar(nombre: str) -> Perfil:
         raise PerfilError(f"No existe el perfil «{nombre}»")
     try:
         return desde_dict(json.loads(ruta.read_text(encoding="utf-8")))
-    except (json.JSONDecodeError, TypeError) as e:
+    except (ValueError, TypeError, OSError) as e:  # incluye JSON y UnicodeDecodeError
         raise PerfilError(f"El perfil «{nombre}» está dañado: {e}") from e
 
 
@@ -229,12 +269,21 @@ def exportar(nombre: str, destino: Path) -> None:
 def leer_exportado(ruta: Path) -> Perfil:
     """Lee un perfil exportado e instala su ICC en la biblioteca. No lo guarda:
     quien llama decide qué hacer si el nombre ya existe."""
+    nombre_arch = Path(ruta).name
     try:
         d = json.loads(Path(ruta).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        raise PerfilError(f"No se pudo leer «{Path(ruta).name}»: {e}") from e
+    except (OSError, ValueError) as e:
+        raise PerfilError(f"No se pudo leer «{nombre_arch}»: {e}") from e
+    if not isinstance(d, dict):
+        raise PerfilError(f"«{nombre_arch}» no es un perfil exportado válido")
     emb = d.pop("icc_embebido", None)
-    p = desde_dict(d)
-    if emb:
-        p.icc = color.instalar_icc_bytes(emb["nombre"], base64.b64decode(emb["datos"]))
+    try:
+        p = desde_dict(d)
+    except TypeError as e:
+        raise PerfilError(f"«{nombre_arch}» tiene datos no válidos: {e}") from e
+    if emb is not None:
+        try:
+            p.icc = color.instalar_icc_bytes(emb["nombre"], base64.b64decode(emb["datos"], validate=True))
+        except (KeyError, TypeError, ValueError, color.ColorError) as e:
+            raise PerfilError(f"El perfil ICC embebido en «{nombre_arch}» no es válido: {e}") from e
     return p

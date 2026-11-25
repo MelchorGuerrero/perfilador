@@ -120,3 +120,60 @@ def test_exportar_srgb_sin_icc(tmp_path):
     perfiles.exportar("web", destino)
     assert "icc_embebido" not in json.loads(destino.read_text())
     assert perfiles.leer_exportado(destino).icc == "srgb"
+
+
+# --- Fix round 1: archivos dañados, tipos inválidos, ICC embebido malformado ---
+
+@pytest.mark.parametrize("contenido", [b"\xff\xfe\x00no utf8 \x80", b"[]", b"null", b"3"])
+def test_cargar_dañado_lanza_perfilerror_y_cargar_todos_omite(contenido):
+    perfiles.guardar(Perfil("bueno"))
+    (rutas.perfiles_dir() / "malo.json").write_bytes(contenido)
+    with pytest.raises(PerfilError):
+        perfiles.cargar("malo")
+    assert [p.nombre for p in perfiles.cargar_todos()] == ["bueno"]
+
+
+@pytest.mark.parametrize("campo,valor", [
+    ("calidad", "90"), ("compresion_png", None), ("ancho", "10"), ("alto", "10"),
+    ("dpi", "72"), ("dpi", True), ("calidad", True), ("ancho", True),
+    ("ancho", float("inf")), ("alto", float("nan")),
+    ("formato", 3), ("unidad", None), ("encuadre", []), ("ancla", 1),
+    ("relleno", 5), ("icc", None), ("intento", 1), ("compresion_tiff", 1),
+    ("metadatos", 1), ("nombre", None), ("carpeta_salida", 3),
+    ("mostrar_en_finder", "si"), ("no_ampliar", 1), ("punto_negro", None),
+    ("autor", 3), ("copyright", []),
+])
+def test_tipos_invalidos_dan_error_de_campo(campo, valor):
+    perfil = Perfil("p")
+    setattr(perfil, campo, valor)
+    assert campo in perfiles.validar(perfil)
+
+
+def _exportado(tmp_path, emb):
+    d = perfiles.a_dict(Perfil("x"))
+    d["icc_embebido"] = emb
+    ruta = tmp_path / "x.json"
+    ruta.write_text(json.dumps(d))
+    return ruta
+
+
+@pytest.mark.parametrize("emb", [
+    {"nombre": "a.icc"},
+    {"nombre": "a.icc", "datos": "@@no base64@@"},
+    {"nombre": "a.icc", "datos": "bm8gc295IGljYw=="},
+    {"datos": "AAAA"},
+    "texto",
+])
+def test_leer_exportado_icc_malformado(tmp_path, emb):
+    with pytest.raises(PerfilError):
+        perfiles.leer_exportado(_exportado(tmp_path, emb))
+
+
+def test_leer_exportado_no_objeto_o_tipos_malos(tmp_path):
+    r = tmp_path / "y.json"
+    r.write_text("[]")
+    with pytest.raises(PerfilError):
+        perfiles.leer_exportado(r)
+    r.write_text('{"nombre": "x", "dpi": null, "version": "a"}')
+    with pytest.raises(PerfilError):
+        perfiles.leer_exportado(r)
