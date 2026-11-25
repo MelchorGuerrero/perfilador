@@ -76,8 +76,9 @@ Aplicaciones y ábrela desde allí para instalar las Acciones rápidas.». Los l
 Fuera de la app congelada (desarrollo, tests) no cambia nada. `PERFILADOR_EXEC` desactiva la
 comprobación (sirve para la prueba de humo y para tests).
 
-Primer arranque: el editor ya crea `cliente1` y sincroniza cuando no hay perfiles, y vuelve a
-sincronizar al guardar, renombrar o borrar. No se añade más lógica de «primer arranque».
+Arranque: el editor crea `cliente1` y sincroniza cuando no hay perfiles. Además, en la app
+empaquetada sincroniza en cada arranque (diferido con `QTimer.singleShot(0, …)`), porque la app
+pudo abrirse antes desde el `.dmg` y luego moverse a Aplicaciones.
 
 ## 6. CI (`.github/workflows/mac.yml`)
 

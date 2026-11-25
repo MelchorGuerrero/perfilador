@@ -323,3 +323,18 @@ def test_vista_previa_empieza_colapsada_y_se_abre_al_elegir_imagen(ventana, qtbo
     assert div.sizes()[1] == 0
     ventana.previa.set_imagen(tmp_path / "foto.jpg")
     assert div.sizes()[1] > 0
+
+
+def test_app_empaquetada_sincroniza_en_cada_arranque(qtbot, monkeypatch, home):
+    import sys
+    perfiles.guardar(Perfil("a"))
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    v = VentanaPrincipal()
+    _sin_dialogos(v, monkeypatch)
+    qtbot.addWidget(v)
+    qtbot.waitUntil(lambda: (_acciones(home) / "perfilador-a.nemo_action").is_file())
+
+
+def test_sin_empaquetar_no_sincroniza_al_arrancar_si_hay_perfiles(ventana, qtbot, home):
+    qtbot.wait(50)
+    assert not _acciones(home).exists()

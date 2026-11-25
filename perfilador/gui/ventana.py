@@ -1,8 +1,9 @@
 # archivo: perfilador/gui/ventana.py
 """Ventana principal: lista de perfiles, formulario y vista previa."""
+import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QListWidget, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
@@ -88,6 +89,11 @@ class VentanaPrincipal(QMainWindow):
         if not perfiles.listar():
             perfiles.guardar(Perfil("cliente1"))
             self._sincronizar_acciones()
+        elif getattr(sys, "frozen", False):
+            # La app empaquetada pudo cambiar de sitio (p. ej., abierta antes desde el .dmg):
+            # se vuelven a escribir las acciones en cada arranque. Diferido para que un aviso
+            # salga con la ventana ya visible.
+            QTimer.singleShot(0, self._sincronizar_acciones)
         self._recargar_lista(elegir=perfiles.listar()[0])
         self.resize(1000, 900)
 
