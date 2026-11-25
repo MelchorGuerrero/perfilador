@@ -23,12 +23,19 @@ el submenú, y el menú *Nemo* permite reinstalar o quitar las acciones. Si ya t
 `~/.config/nemo/actions-tree.json`, la primera vez se guarda una copia en
 `actions-tree.json.antes-de-perfilador`.
 
+## Instalar en macOS (Apple Silicon)
+
+Descarga `Perfilador-<versión>-arm64.dmg` del último run del workflow *macOS* en GitHub
+Actions (`gh run download --name Perfilador-mac-arm64`), ábrelo y arrastra Perfilador a
+Aplicaciones. La primera vez: clic derecho → Abrir (la app no está notarizada). Al abrirse
+instala las Acciones rápidas de Finder. Construcción y detalles: `empaquetado/mac/LEEME.md`.
+
 ## Estructura
 
 - `perfilador/` — motor, perfiles, CLI y editor (comunes).
 - `perfilador/plataforma/mac/` — Acciones rápidas de Finder y notificaciones de macOS.
 - `perfilador/plataforma/linux/` — acciones de Nemo y notificaciones con `notify-send`.
-- `empaquetado/linux/` — instalador de usuario; `empaquetado/mac/` — Fase 2.
+- `empaquetado/linux/` — instalador de usuario; `empaquetado/mac/` — `Perfilador.app` con PyInstaller (ver su `LEEME.md`).
 
 ## Desarrollo (Linux o macOS)
 
@@ -67,6 +74,6 @@ Datos: `~/.config/perfilador/` en Linux y `~/Library/Application Support/Perfila
 - La notificación de macOS no tiene botón; en lotes de 10 imágenes o más, la ventana de
   progreso ofrece «Abrir carpeta».
 - Los RAW no llevan EXIF a la salida.
-- En macOS, el «spawn» de procesos dentro de la app empaquetada queda pendiente para la Fase 2.
-- La Fase 2 (empaquetado `.app`, instalación de las Acciones rápidas en Finder) se hace en un Mac.
+- La app de macOS es solo para Apple Silicon y no está notarizada (primera apertura con clic
+  derecho → Abrir). Las Acciones rápidas solo se instalan si la app está en Aplicaciones.
 - En Linux, el submenú de Nemo usa `actions-tree.json`; si ese archivo está dañado, las acciones de Perfilador aparecen sueltas en el menú.

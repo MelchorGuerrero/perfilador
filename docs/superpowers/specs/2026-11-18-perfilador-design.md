@@ -201,10 +201,10 @@ notificación final.
 
 ## 6. Empaquetado (Fase 2)
 
-- py2app → `Perfilador.app` con Python y dependencias dentro; entregado en `.dmg`.
-- Primer arranque: instala las Acciones rápidas.
+- PyInstaller (no py2app) → `Perfilador.app`, solo arm64, entregado en `.dmg`. Se construye y
+  prueba en GitHub Actions. Detalle: `2026-11-25-fase2-mac-design.md`.
+- Primer arranque: instala las Acciones rápidas (solo si la app está en Aplicaciones).
 - Firma ad hoc (`codesign -s -`). La primera apertura requiere clic derecho → Abrir.
-- Se compila en el Mac disponible (Apple Silicon o Intel).
 
 ## 7. Pruebas
 
