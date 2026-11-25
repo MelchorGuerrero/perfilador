@@ -111,6 +111,8 @@ Paquete Python sin dependencias de Qt.
 ### Limitación conocida
 
 Pillow trabaja a 8 bits por canal: TIFF/RAW de 16 bits salen a 8 bits.
+WebP y HEIC no guardan DPI (los formatos no lo admiten); JPEG, PNG y TIFF sí.
+Autor y copyright se escriben en EXIF como UTF-8 (EXIF «ASCII» no admite tildes ni ©).
 
 ### Módulos
 
@@ -159,8 +161,9 @@ Ventana de progreso (lotes de 10 imágenes o más): barra, archivo actual, botó
   Más una acción genérica `Perfilador…` que abre el diálogo «Elegir perfil».
   Se instalan en `~/Library/Services/`. Guardar, renombrar o borrar un perfil sincroniza su
   acción. Menú de la app: «Reinstalar acciones de Finder» y «Quitar acciones de Finder».
-- `notificar.py`: notificación de fin («48 imágenes → cliente1 (2 errores)») con acción para
-  abrir la carpeta de salida en Finder (`open -R`).
+- `sistema.py`: notificación de fin («48 imágenes → cliente1 (2 errores)») con `osascript`.
+  Las notificaciones de `osascript` no admiten botones: «Abrir carpeta» está en la ventana de
+  progreso (lotes de 10 imágenes o más).
 - En Linux estos módulos existen pero las funciones de instalación/notificación no hacen nada;
   la generación de los archivos de la acción sí se ejecuta y se prueba.
 
