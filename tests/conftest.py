@@ -14,10 +14,14 @@ FOGRA = FIXTURES / "FOGRA39L_coated.icc"
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    """Cada test tiene su propia carpeta de datos y de servicios."""
+    """Cada test tiene sus propias carpetas de datos, de servicios y XDG:
+    nunca se tocan las del usuario."""
     h = tmp_path / "home"
     monkeypatch.setenv("PERFILADOR_HOME", str(h))
     monkeypatch.setenv("PERFILADOR_SERVICES_DIR", str(tmp_path / "Services"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+    monkeypatch.setenv("PERFILADOR_PLATAFORMA", "mac")  # la Task 4 lo cambia a "linux"
     return h
 
 

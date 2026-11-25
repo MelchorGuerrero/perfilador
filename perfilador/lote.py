@@ -181,3 +181,15 @@ def procesar(perfil: Perfil, entradas: list[Path], progreso: Progreso | None = N
                     registrar(t, "El proceso de trabajo falló: el grupo de procesos se interrumpió")
     _escribir_errores(resumen, tareas)
     return resumen
+
+
+def texto_resumen(resumen: Resumen, perfil_nombre: str) -> str:
+    """«48 imágenes → cliente1 (2 errores)»: aviso final, igual en todos los sistemas."""
+    n_ok = resumen.correctas
+    texto = f"{n_ok} {'imagen' if n_ok == 1 else 'imágenes'} → {perfil_nombre}"
+    if resumen.errores:
+        n = len(resumen.errores)
+        texto += f" ({n} error{'es' if n != 1 else ''})"
+    if resumen.cancelado:
+        texto += " · cancelado"
+    return texto

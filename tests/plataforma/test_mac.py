@@ -1,8 +1,7 @@
-# archivo: tests/test_acciones.py
+# archivo: tests/plataforma/test_mac.py
 import plistlib
 
-from perfilador.lote import Resumen
-from perfilador.mac import acciones, sistema
+from perfilador.plataforma.mac import acciones, sistema
 from perfilador.perfiles import Perfil
 
 
@@ -49,12 +48,6 @@ def test_sin_carpeta_de_servicios_no_hace_nada(monkeypatch):
     monkeypatch.delenv("PERFILADOR_SERVICES_DIR")
     monkeypatch.setattr(acciones.sys, "platform", "linux")
     assert acciones.sincronizar([Perfil("a")]) == []
-
-
-def test_texto_resumen():
-    r = Resumen(total=50, correctas=48, errores=[("a", "x"), ("b", "y")])
-    assert sistema.texto_resumen(r, "cliente1") == "48 imágenes → cliente1 (2 errores)"
-    assert sistema.texto_resumen(Resumen(total=1, correctas=1), "c") == "1 imagen → c"
 
 
 def test_notificar_fuera_de_mac_no_hace_nada(monkeypatch):

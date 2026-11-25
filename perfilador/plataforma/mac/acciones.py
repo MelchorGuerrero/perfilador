@@ -1,4 +1,4 @@
-# archivo: perfilador/mac/acciones.py
+# archivo: perfilador/plataforma/mac/acciones.py
 """Acciones rápidas de Finder (.workflow) generadas a partir de los perfiles.
 
 Cada perfil con `mostrar_en_finder` produce «Perfilador - <nombre>.workflow», cuyo título en

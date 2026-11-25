@@ -1,5 +1,5 @@
-# archivo: perfilador/mac/sistema.py
-"""Notificaciones y abrir carpetas, según la plataforma."""
+# archivo: perfilador/plataforma/mac/sistema.py
+"""macOS: notificaciones con osascript y abrir carpetas con open."""
 import subprocess
 import sys
 from pathlib import Path
@@ -22,19 +22,7 @@ def notificar(titulo: str, mensaje: str) -> None:
 
 
 def abrir_carpeta(ruta: Path) -> None:
-    orden = "open" if sys.platform == "darwin" else "xdg-open"
     try:
-        subprocess.Popen([orden, str(ruta)])
+        subprocess.Popen(["open", str(ruta)])
     except (OSError, subprocess.SubprocessError):
         pass
-
-
-def texto_resumen(resumen, perfil_nombre: str) -> str:
-    n_ok = resumen.correctas
-    texto = f"{n_ok} {'imagen' if n_ok == 1 else 'imágenes'} → {perfil_nombre}"
-    if resumen.errores:
-        n = len(resumen.errores)
-        texto += f" ({n} error{'es' if n != 1 else ''})"
-    if resumen.cancelado:
-        texto += " · cancelado"
-    return texto

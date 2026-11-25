@@ -8,7 +8,7 @@ P = Perfil("cliente1", ancho=20, alto=20)
 
 def test_lote_pequeno_solo_notifica(tmp_path, monkeypatch):
     avisos = []
-    monkeypatch.setattr(app.sistema, "notificar", lambda t, m: avisos.append(m))
+    monkeypatch.setattr(app.plataforma.actual(), "notificar", lambda t, m: avisos.append(m))
     rutas = [foto(tmp_path / "F" / f"{i}.png") for i in range(3)]
     assert app.procesar_con_gui(P, rutas) == 0
     assert avisos == ["3 imágenes → cliente1"]
@@ -16,7 +16,7 @@ def test_lote_pequeno_solo_notifica(tmp_path, monkeypatch):
 
 def test_lote_grande_con_progreso(qtbot, tmp_path, monkeypatch):
     avisos = []
-    monkeypatch.setattr(app.sistema, "notificar", lambda t, m: avisos.append(m))
+    monkeypatch.setattr(app.plataforma.actual(), "notificar", lambda t, m: avisos.append(m))
     rutas = [foto(tmp_path / "F" / f"{i}.png") for i in range(12)]
     ventana, trabajo = app.iniciar_con_progreso(P, rutas)
     qtbot.addWidget(ventana)
@@ -29,7 +29,7 @@ def test_lote_grande_con_progreso(qtbot, tmp_path, monkeypatch):
 
 
 def test_error_inesperado_igual_termina(qtbot, tmp_path, monkeypatch):
-    monkeypatch.setattr(app.sistema, "notificar", lambda t, m: None)
+    monkeypatch.setattr(app.plataforma.actual(), "notificar", lambda t, m: None)
 
     def roto(*a, **k):
         raise RuntimeError("pool roto")
@@ -66,6 +66,6 @@ def test_elegir_con_perfil_invalido_notifica_y_sale_2(qtbot, monkeypatch):
 
     avisos = []
     monkeypatch.setattr(app, "DialogoElegirPerfil", Falso)
-    monkeypatch.setattr(app.sistema, "notificar", lambda t, m: avisos.append(m))
+    monkeypatch.setattr(app.plataforma.actual(), "notificar", lambda t, m: avisos.append(m))
     assert app.elegir_y_procesar([]) == 2
     assert len(avisos) == 1

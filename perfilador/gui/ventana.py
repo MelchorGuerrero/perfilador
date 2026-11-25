@@ -5,10 +5,9 @@ from pathlib import Path
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QListWidget, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
-from perfilador import color, perfiles
+from perfilador import color, perfiles, plataforma
 from perfilador.gui.formulario import FormularioPerfil
 from perfilador.gui.previa import PanelPrevia
-from perfilador.mac import acciones
 from perfilador.perfiles import Perfil, PerfilError
 
 MARCA = "• "
@@ -61,9 +60,11 @@ class VentanaPrincipal(QMainWindow):
         division.setStretchFactor(1, 1)
         self.setCentralWidget(division)
 
-        menu = self.menuBar().addMenu("Finder")
-        menu.addAction("Reinstalar acciones de Finder", self._sincronizar_acciones)
-        menu.addAction("Quitar acciones de Finder", acciones.quitar)
+        capa = plataforma.actual()
+        menu = self.menuBar().addMenu(capa.NOMBRE_MENU)
+        menu.addAction(f"Reinstalar acciones de {capa.NOMBRE_MENU}",
+                       self._sincronizar_acciones)
+        menu.addAction(f"Quitar acciones de {capa.NOMBRE_MENU}", self._quitar_acciones)
 
         self.lista.currentRowChanged.connect(self._al_elegir_fila)
         self.formulario.cambiado.connect(self._al_editar)
@@ -181,10 +182,18 @@ class VentanaPrincipal(QMainWindow):
         self.previa.set_perfil(self.formulario.perfil())
 
     def _sincronizar_acciones(self) -> None:
+        capa = plataforma.actual()
         try:
-            acciones.sincronizar(perfiles.cargar_todos())
+            capa.sincronizar(perfiles.cargar_todos())
         except OSError as e:
-            self._avisar(f"No se pudieron actualizar las acciones de Finder: {e}")
+            self._avisar(f"No se pudieron actualizar las acciones de {capa.NOMBRE_MENU}: {e}")
+
+    def _quitar_acciones(self) -> None:
+        capa = plataforma.actual()
+        try:
+            capa.quitar()
+        except OSError as e:
+            self._avisar(f"No se pudieron quitar las acciones de {capa.NOMBRE_MENU}: {e}")
 
     # --- acciones ----------------------------------------------------------------
     def guardar(self) -> bool:

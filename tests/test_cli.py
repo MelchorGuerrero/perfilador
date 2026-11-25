@@ -60,17 +60,17 @@ def test_perfil_con_guion_inicial_se_parsea(tmp_path, capsys):
 
 
 def test_gui_notifica_error_de_perfil(tmp_path, monkeypatch):
-    from perfilador.mac import sistema
+    from perfilador import plataforma
     avisos = []
-    monkeypatch.setattr(sistema, "notificar", lambda t, m: avisos.append((t, m)))
+    monkeypatch.setattr(plataforma.actual(), "notificar", lambda t, m: avisos.append((t, m)))
     assert cli.main(["procesar", "--gui", "--perfil", "nada", str(tmp_path)]) == 2
     assert len(avisos) == 1 and avisos[0][0] == "Perfilador" and "nada" in avisos[0][1]
 
 
 def test_sin_gui_no_notifica(tmp_path, monkeypatch):
-    from perfilador.mac import sistema
+    from perfilador import plataforma
     avisos = []
-    monkeypatch.setattr(sistema, "notificar", lambda t, m: avisos.append(m))
+    monkeypatch.setattr(plataforma.actual(), "notificar", lambda t, m: avisos.append(m))
     assert cli.main(["procesar", "--perfil", "nada", str(tmp_path)]) == 2
     assert avisos == []
 

@@ -30,14 +30,14 @@ def _procesar_terminal(perfil, rutas: list[Path]) -> int:
 
 def _cargar_perfil(nombre: str, avisar: bool = False):
     """Perfil válido o None. Con `avisar` el error también sale como notificación
-    (Finder no muestra stderr)."""
+    (Finder y Nemo no muestran stderr)."""
     from perfilador import perfiles
 
     def fallo(mensaje: str) -> None:
         print(f"perfilador: {mensaje}", file=sys.stderr)
         if avisar:
-            from perfilador.mac import sistema
-            sistema.notificar("Perfilador", mensaje)
+            from perfilador import plataforma
+            plataforma.actual().notificar("Perfilador", mensaje)
 
     try:
         p = perfiles.cargar(nombre)

@@ -147,3 +147,12 @@ def test_carpeta_de_salida_no_creable_no_lanza(tmp_path):
     assert r.total == 2 and r.correctas == 0 and r.carpetas == []
     assert len(r.errores) == 2
     assert all(m.startswith("No se pudo crear la carpeta de salida") for _, m in r.errores)
+
+
+def test_texto_resumen():
+    from perfilador.lote import Resumen, texto_resumen
+    r = Resumen(total=50, correctas=48, errores=[("a", "x"), ("b", "y")])
+    assert texto_resumen(r, "cliente1") == "48 imágenes → cliente1 (2 errores)"
+    assert texto_resumen(Resumen(total=1, correctas=1), "c") == "1 imagen → c"
+    assert texto_resumen(Resumen(total=3, correctas=1, cancelado=True), "c") == \
+        "1 imagen → c · cancelado"

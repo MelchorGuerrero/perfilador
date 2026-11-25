@@ -59,9 +59,9 @@ class VentanaProgreso(QDialog):
         self.etiqueta.setText("Cancelando…")
 
     def _abrir(self):
-        from perfilador.mac import sistema
+        from perfilador import plataforma
         if self.carpeta:
-            sistema.abrir_carpeta(self.carpeta)
+            plataforma.actual().abrir_carpeta(self.carpeta)
 
     def actualizar(self, hecho: int, total: int, archivo: str) -> None:
         self.barra.setMaximum(total)

@@ -266,8 +266,21 @@ def test_sincronizar_acciones_oserror_no_impide_guardar(ventana, monkeypatch):
     def roto(_):
         raise OSError("sin permiso")
 
-    monkeypatch.setattr(modulo.acciones, "sincronizar", roto)
+    monkeypatch.setattr(modulo.plataforma.actual(), "sincronizar", roto)
     ventana.formulario.dpi.setValue(300)
     assert ventana.guardar() is True
     assert perfiles.cargar("a").dpi == 300
+    assert len(avisos) == 1 and "sin permiso" in avisos[0]
+
+
+def test_quitar_acciones_oserror_avisa(ventana, monkeypatch):
+    from perfilador import plataforma
+    avisos = []
+    monkeypatch.setattr(ventana, "_avisar", avisos.append)
+
+    def roto():
+        raise OSError("sin permiso")
+
+    monkeypatch.setattr(plataforma.actual(), "quitar", roto)
+    ventana._quitar_acciones()
     assert len(avisos) == 1 and "sin permiso" in avisos[0]

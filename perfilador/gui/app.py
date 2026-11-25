@@ -6,10 +6,9 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QApplication
 
-from perfilador import cli, lote, perfiles
+from perfilador import cli, lote, perfiles, plataforma
 from perfilador.cli import SALIDA_ERRORES, SALIDA_OK, SALIDA_USO, UMBRAL_PROGRESO
 from perfilador.gui.dialogos import DialogoElegirPerfil, VentanaProgreso
-from perfilador.mac import sistema
 
 
 def _app() -> QApplication:
@@ -59,9 +58,9 @@ def iniciar_con_progreso(perfil, rutas) -> tuple[VentanaProgreso, TrabajoLote]:
     trabajo.progreso.connect(ventana.actualizar)
 
     def fin(resumen):
-        texto = sistema.texto_resumen(resumen, perfil.nombre)
+        texto = lote.texto_resumen(resumen, perfil.nombre)
         ventana.terminar(texto, resumen.carpetas[0] if resumen.carpetas else None)
-        sistema.notificar("Perfilador", texto)
+        plataforma.actual().notificar("Perfilador", texto)
 
     trabajo.terminado.connect(fin)
     ventana.show()
@@ -73,7 +72,8 @@ def procesar_con_gui(perfil, rutas: list[Path]) -> int:
     """Lotes pequeños: solo notificación. Lotes de UMBRAL_PROGRESO o más: ventana de progreso."""
     if len(lote.planificar(perfil, rutas)) < UMBRAL_PROGRESO:
         resumen = lote.procesar(perfil, rutas)
-        sistema.notificar("Perfilador", sistema.texto_resumen(resumen, perfil.nombre))
+        plataforma.actual().notificar("Perfilador",
+                                      lote.texto_resumen(resumen, perfil.nombre))
         return _codigo(resumen)
     app = _app()
     ventana, trabajo = iniciar_con_progreso(perfil, rutas)
