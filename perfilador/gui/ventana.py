@@ -2,6 +2,7 @@
 """Ventana principal: lista de perfiles, formulario y vista previa."""
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QListWidget, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
@@ -49,8 +50,15 @@ class VentanaPrincipal(QMainWindow):
         cab.addStretch(1)
         cab.addWidget(self.boton_guardar)
         der.addLayout(cab)
-        der.addWidget(desplazable, 1)
-        der.addWidget(self.previa)
+        # La vista previa va en un divisor vertical: se arrastra el asa hacia abajo para
+        # colapsarla (y hacia arriba para recuperarla).
+        self.division_vertical = QSplitter(Qt.Orientation.Vertical)
+        self.division_vertical.addWidget(desplazable)
+        self.division_vertical.addWidget(self.previa)
+        self.division_vertical.setStretchFactor(0, 1)
+        self.division_vertical.setCollapsible(0, False)
+        self.division_vertical.setCollapsible(1, True)
+        der.addWidget(self.division_vertical, 1)
         panel_der = QWidget()
         panel_der.setLayout(der)
 

@@ -300,3 +300,16 @@ def test_quitar_acciones_desde_el_menu(ventana, home):
     assert (_acciones(home) / "perfilador-elegir.nemo_action").exists()
     ventana._quitar_acciones()
     assert not list(_acciones(home).glob("perfilador-*"))
+
+
+def test_vista_previa_se_colapsa_arrastrando(ventana, qtbot):
+    ventana.show()
+    qtbot.waitExposed(ventana)
+    div = ventana.division_vertical
+    assert ventana.previa.isVisible()
+    assert div.isCollapsible(div.indexOf(ventana.previa))
+    div.setSizes([div.height(), 0])     # equivale a arrastrar el asa hasta el borde
+    assert not ventana.previa.isVisible() or ventana.previa.height() == 0
+    assert div.sizes()[1] == 0
+    div.setSizes([div.height() // 2, div.height() // 2])
+    assert ventana.previa.height() > 0
