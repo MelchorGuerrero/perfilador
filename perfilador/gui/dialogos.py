@@ -36,6 +36,7 @@ class VentanaProgreso(QDialog):
         self.setWindowTitle(titulo)
         self.cancelado = False
         self.carpeta = None
+        self._terminado = False
         self.barra = QProgressBar()
         self.etiqueta = QLabel("Preparando…")
         self.boton_cancelar = QPushButton("Cancelar")
@@ -69,6 +70,7 @@ class VentanaProgreso(QDialog):
             self.etiqueta.setText(f"{hecho} de {total} · {archivo}")
 
     def terminar(self, texto: str, carpeta) -> None:
+        self._terminado = True
         self.carpeta = carpeta
         self.etiqueta.setText(texto)
         self.boton_cancelar.hide()
@@ -76,8 +78,14 @@ class VentanaProgreso(QDialog):
         self.boton_cerrar.show()
 
     def closeEvent(self, e):
-        if self.boton_cancelar.isVisible():
+        if not self._terminado:
             self._cancelar()        # cerrar mientras procesa equivale a cancelar
             e.ignore()
         else:
             super().closeEvent(e)
+
+    def reject(self):
+        if not self._terminado:
+            self._cancelar()        # Esc mientras procesa equivale a cancelar
+        else:
+            super().reject()

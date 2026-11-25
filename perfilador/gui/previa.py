@@ -91,12 +91,12 @@ class PanelPrevia(QWidget):
         self._temporizador.start()
 
     def _lanzar(self):
+        self._gen += 1      # invalida cualquier resultado en vuelo
         if not (self._ruta and self._perfil):
             return
         if perfiles.validar(self._perfil):
             self.info.setText("Corrige los errores del perfil para ver la vista previa.")
             return
-        self._gen += 1
         self.info.setText("Generando vista previa…")
         QThreadPool.globalInstance().start(_Trabajo(self._gen, self._perfil, self._ruta,
                                                     self._senales))

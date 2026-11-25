@@ -23,3 +23,27 @@ def test_dialogo_elegir(qtbot):
     vacio = DialogoElegirPerfil([])
     qtbot.addWidget(vacio)
     assert not vacio.boton_procesar.isEnabled() and vacio.elegido() is None
+
+
+def test_cerrar_mientras_procesa_cancela(qtbot):
+    v = VentanaProgreso("x")
+    qtbot.addWidget(v)
+    v.show()
+    assert v.close() is False
+    assert v.cancelado and v.isVisible()
+
+
+def test_esc_mientras_procesa_cancela(qtbot):
+    v = VentanaProgreso("x")
+    qtbot.addWidget(v)
+    v.show()
+    v.reject()
+    assert v.cancelado and v.isVisible()
+
+
+def test_cerrar_tras_terminar(qtbot):
+    v = VentanaProgreso("x")
+    qtbot.addWidget(v)
+    v.show()
+    v.terminar("listo", None)
+    assert v.close() is True
