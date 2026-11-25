@@ -1,0 +1,79 @@
+# archivo: tests/test_gui_formulario.py
+import pytest
+
+from conftest import FOGRA
+from perfilador.gui.formulario import FormularioPerfil
+from perfilador.perfiles import Perfil
+
+
+@pytest.fixture
+def form(qtbot):
+    f = FormularioPerfil()
+    qtbot.addWidget(f)
+    return f
+
+
+def test_ida_y_vuelta(form, icc_adobe):
+    form.recargar_icc()
+    p = Perfil("cliente1", carpeta_salida="entrega", mostrar_en_finder=False, formato="png",
+               ancho=20, alto=None, unidad="cm", no_ampliar=True, encuadre="limitar",
+               ancla="abajo-der", relleno="#112233", dpi=300, icc=icc_adobe, intento="relativo",
+               punto_negro=False, calidad=70, compresion_png=9, compresion_tiff="zip",
+               metadatos="quitar_todo", autor="Yo", copyright="© Yo")
+    form.set_perfil(p)
+    assert form.perfil() == p
+
+
+def test_cambio_emite_senal(form, qtbot):
+    with qtbot.waitSignal(form.cambiado, timeout=1000):
+        form.dpi.setValue(300)
+
+
+def test_set_perfil_no_emite(form, qtbot):
+    with qtbot.assertNotEmitted(form.cambiado):
+        form.set_perfil(Perfil("otro", dpi=150))
+
+
+def test_campos_dependientes_del_formato(form):
+    form.set_perfil(Perfil("p", formato="jpeg"))
+    f = form._f_formato
+    assert f.isRowVisible(1) and not f.isRowVisible(2) and not f.isRowVisible(3)
+    form.set_perfil(Perfil("p", formato="png"))
+    assert not f.isRowVisible(1) and f.isRowVisible(2)
+    form.set_perfil(Perfil("p", formato="tiff"))
+    assert f.isRowVisible(3)
+
+
+def test_campos_dependientes_del_encuadre(form):
+    f = form._f_encuadre
+    form.set_perfil(Perfil("p", encuadre="recortar"))
+    assert f.isRowVisible(1) and not f.isRowVisible(2)
+    form.set_perfil(Perfil("p", encuadre="encajar"))
+    assert not f.isRowVisible(1) and f.isRowVisible(2)
+    form.set_perfil(Perfil("p", encuadre="limitar"))
+    assert not f.isRowVisible(1) and not f.isRowVisible(2)
+
+
+def test_ancho_vacio_es_none(form):
+    form.ancho.setText("")
+    assert form.perfil().ancho is None
+
+
+def test_mostrar_errores(form):
+    form.mostrar_errores({"dpi": "Debe ser un entero mayor que 0"})
+    assert form.errores["dpi"].text() == "Debe ser un entero mayor que 0"
+    assert not form.errores["dpi"].isHidden()
+    form.mostrar_errores({})
+    assert form.errores["dpi"].isHidden()
+
+
+def test_importar_icc(form, monkeypatch):
+    monkeypatch.setattr(form, "_pedir_archivo_icc", lambda: FOGRA)
+    form.boton_importar_icc.click()
+    assert form.perfil().icc == "FOGRA39L_coated.icc"
+    assert "CMYK" in form.info_icc.text()
+
+
+def test_icc_desaparecido_se_conserva(form):
+    form.set_perfil(Perfil("p", icc="borrado.icc"))
+    assert form.perfil().icc == "borrado.icc"
