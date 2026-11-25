@@ -1,0 +1,139 @@
+# archivo: tests/test_gui_ventana.py
+import json
+
+import pytest
+
+from perfilador import perfiles
+from perfilador.gui.ventana import MARCA, VentanaPrincipal
+from perfilador.perfiles import Perfil
+
+
+def _nombres(v):
+    return [v.lista.item(i).text() for i in range(v.lista.count())]
+
+
+def _sin_dialogos(v, monkeypatch):
+    """Ningún test puede abrir un diálogo modal real (colgaría la suite)."""
+    monkeypatch.setattr(v, "_preguntar_descartar", lambda: "descartar")
+    monkeypatch.setattr(v, "_avisar", lambda texto: None)
+
+
+@pytest.fixture
+def ventana(qtbot, monkeypatch):
+    perfiles.guardar(Perfil("a"))
+    perfiles.guardar(Perfil("b"))
+    v = VentanaPrincipal()
+    _sin_dialogos(v, monkeypatch)
+    qtbot.addWidget(v)
+    return v
+
+
+def test_sin_perfiles_crea_cliente1(qtbot, monkeypatch):
+    v = VentanaPrincipal()
+    _sin_dialogos(v, monkeypatch)
+    qtbot.addWidget(v)
+    assert _nombres(v) == ["cliente1"]
+
+
+def test_carga_el_primero(ventana):
+    assert ventana.formulario.perfil().nombre == "a"
+    assert not ventana.boton_guardar.isEnabled()
+
+
+def test_editar_marca_y_guardar(ventana, home):
+    ventana.formulario.dpi.setValue(300)
+    assert _nombres(ventana)[0] == MARCA + "a"
+    assert ventana.boton_guardar.isEnabled()
+    ventana.boton_guardar.click()
+    assert perfiles.cargar("a").dpi == 300
+    assert _nombres(ventana) == ["a", "b"]
+    assert (home.parent / "Services" / "Perfilador - a.workflow").is_dir()
+
+
+def test_errores_bloquean_guardar(ventana):
+    ventana.formulario.relleno.setText("rojo")
+    assert not ventana.boton_guardar.isEnabled()
+    assert ventana.formulario.errores["relleno"].text()
+
+
+def test_nombre_repetido_es_error(ventana):
+    ventana.formulario.nombre.setText("b")
+    assert "nombre" in ventana.errores_actuales()
+    assert not ventana.boton_guardar.isEnabled()
+
+
+def test_renombrar_al_guardar(ventana, home):
+    ventana.formulario.nombre.setText("cliente1")
+    ventana.guardar()
+    assert perfiles.listar() == ["b", "cliente1"]
+    servicios = home.parent / "Services"
+    assert not (servicios / "Perfilador - a.workflow").exists()
+    assert (servicios / "Perfilador - cliente1.workflow").exists()
+
+
+def test_cambiar_de_perfil_con_cambios(ventana, monkeypatch):
+    ventana.formulario.dpi.setValue(300)
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "cancelar")
+    ventana.lista.setCurrentRow(1)
+    assert ventana.formulario.perfil().nombre == "a"
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "descartar")
+    ventana.lista.setCurrentRow(1)
+    assert ventana.formulario.perfil().nombre == "b"
+    assert perfiles.cargar("a").dpi == 72
+    assert _nombres(ventana) == ["a", "b"]
+
+
+def test_cambiar_de_perfil_guardando(ventana, monkeypatch):
+    ventana.formulario.dpi.setValue(300)
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "guardar")
+    ventana.lista.setCurrentRow(1)
+    assert perfiles.cargar("a").dpi == 300
+    assert ventana.formulario.perfil().nombre == "b"
+
+
+def test_nuevo_y_duplicar(ventana):
+    ventana.nuevo()
+    assert "perfil nuevo" in perfiles.listar()
+    assert ventana.formulario.perfil().nombre == "perfil nuevo"
+    ventana.duplicar()
+    assert ventana.formulario.perfil().nombre == "perfil nuevo copia"
+
+
+def test_borrar(ventana, monkeypatch):
+    monkeypatch.setattr(ventana, "_confirmar", lambda texto: False)
+    ventana.borrar()
+    assert perfiles.listar() == ["a", "b"]
+    monkeypatch.setattr(ventana, "_confirmar", lambda texto: True)
+    ventana.borrar()
+    assert perfiles.listar() == ["b"]
+    assert ventana.formulario.perfil().nombre == "b"
+
+
+def test_exportar_e_importar(ventana, monkeypatch, tmp_path):
+    destino = tmp_path / "a.json"
+    monkeypatch.setattr(ventana, "_pedir_ruta_exportar", lambda sugerido: destino)
+    ventana.exportar()
+    assert json.loads(destino.read_text())["nombre"] == "a"
+    monkeypatch.setattr(ventana, "_pedir_ruta_importar", lambda: destino)
+    monkeypatch.setattr(ventana, "_preguntar_reemplazo", lambda nombre: "renombrar")
+    ventana.importar()
+    assert perfiles.listar() == ["a", "a 2", "b"]
+    assert ventana.formulario.perfil().nombre == "a 2"
+
+
+def test_importar_cancelado(ventana, monkeypatch, tmp_path):
+    destino = tmp_path / "a.json"
+    perfiles.exportar("a", destino)
+    monkeypatch.setattr(ventana, "_pedir_ruta_importar", lambda: destino)
+    monkeypatch.setattr(ventana, "_preguntar_reemplazo", lambda nombre: "cancelar")
+    ventana.importar()
+    assert perfiles.listar() == ["a", "b"]
+
+
+def test_cerrar_con_cambios_pregunta(ventana, monkeypatch):
+    ventana.show()
+    ventana.formulario.dpi.setValue(300)
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "cancelar")
+    assert not ventana.close()
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "descartar")
+    assert ventana.close()
