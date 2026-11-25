@@ -163,6 +163,10 @@ Ventana principal con dos columnas:
   `icc/` el perfil incrustado en una imagen (nombre a partir de su descripción; si ya hay uno
   idéntico se reutiliza) y lo selecciona; si la imagen no lleva perfil (RAW, muchos PNG) avisa
   junto al campo.
+- **Ayudas emergentes:** al pasar el ratón por la etiqueta o el control de los ajustes menos
+  evidentes (formato, calidad, compresión, tamaño, DPI, encuadre, ancla, relleno, perfil ICC,
+  intento, punto negro, metadatos…) aparece una explicación breve; las opciones de los
+  desplegables y cada modo de encuadre tienen la suya. Los textos están en `gui/ayuda.py`.
 - **Validación en vivo:** los errores se muestran junto al campo; «Guardar» se desactiva mientras
   haya errores.
 - **Cambios sin guardar:** marca `•` en la lista; aviso al cambiar de perfil o cerrar.

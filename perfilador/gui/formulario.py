@@ -2,7 +2,7 @@
 """Formulario de edición de un perfil."""
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QDoubleValidator
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
 
 from perfilador import color, imagen
 from perfilador.geometria import ANCLAS
+from perfilador.gui import ayuda
 from perfilador.perfiles import ORIGEN, Perfil
 
 IGUAL = "Igual al origen"
@@ -27,11 +28,18 @@ METADATOS = [("conservar", "Conservar todo"), ("quitar_gps", "Quitar solo la ubi
 _CON_CALIDAD = ("jpeg", "webp", "heic", ORIGEN)
 
 
-def _combo(opciones) -> QComboBox:
+def _combo(opciones, campo: str | None = None) -> QComboBox:
     c = QComboBox()
     for clave, texto in opciones:
         c.addItem(texto, clave)
+        _ayuda_opcion(c, c.count() - 1, campo, clave)
     return c
+
+
+def _ayuda_opcion(combo: QComboBox, i: int, campo: str | None, clave) -> None:
+    texto = ayuda.OPCIONES.get(campo, {}).get(clave)
+    if texto:
+        combo.setItemData(i, ayuda.html(texto), Qt.ItemDataRole.ToolTipRole)
 
 
 def _elegir(combo: QComboBox, clave) -> None:
@@ -59,7 +67,7 @@ class FormularioPerfil(QWidget):
         raiz = QVBoxLayout(self)
 
         g = QGroupBox("General")
-        f = QFormLayout(g)
+        self._f_general = f = QFormLayout(g)
         self.nombre = QLineEdit()
         self.carpeta_salida = QLineEdit()
         self.carpeta_salida.setPlaceholderText("igual que el nombre")
@@ -71,10 +79,10 @@ class FormularioPerfil(QWidget):
 
         g = QGroupBox("Formato y tamaño")
         self._f_formato = f = QFormLayout(g)
-        self.formato = _combo(FORMATOS)
+        self.formato = _combo(FORMATOS, "formato")
         self.calidad = QSpinBox(minimum=1, maximum=100)
         self.compresion_png = QSpinBox(minimum=0, maximum=9)
-        self.compresion_tiff = _combo(TIFF)
+        self.compresion_tiff = _combo(TIFF, "compresion_tiff")
         self.ancho, self.alto = QLineEdit(), QLineEdit()
         for campo in (self.ancho, self.alto):
             campo.setValidator(QDoubleValidator(0.0, 100000.0, 3))
@@ -110,6 +118,7 @@ class FormularioPerfil(QWidget):
         self.radios_encuadre: dict[str, QRadioButton] = {}
         for i, (clave, texto) in enumerate(ENCUADRES):
             r = QRadioButton(texto)
+            r.setToolTip(ayuda.html(ayuda.OPCIONES["encuadre"][clave]))
             self.radios_encuadre[clave] = r
             self.grupo_encuadre.addButton(r)
             caja.addWidget(r, i // 2, i % 2)
@@ -147,7 +156,7 @@ class FormularioPerfil(QWidget):
         fila_icc.addWidget(self.boton_importar_icc)
         fila_icc.addWidget(self.boton_icc_imagen)
         self.info_icc = QLabel()
-        self.intento = _combo(INTENTOS)
+        self.intento = _combo(INTENTOS, "intento")
         self.punto_negro = QCheckBox("Compensación de punto negro")
         self._fila(f, "Perfil ICC", fila_icc, "icc")
         f.addRow("", self.info_icc)
@@ -157,13 +166,15 @@ class FormularioPerfil(QWidget):
 
         g = QGroupBox("Metadatos")
         f = QFormLayout(g)
-        self.metadatos = _combo(METADATOS)
+        self.metadatos = _combo(METADATOS, "metadatos")
         self.autor, self.copyright = QLineEdit(), QLineEdit()
         f.addRow("EXIF", self.metadatos)
         f.addRow("Autor", self.autor)
         f.addRow("Copyright", self.copyright)
+        self._f_metadatos = f
         raiz.addWidget(g)
         raiz.addStretch(1)
+        self._poner_ayudas()
 
         self.recargar_icc()
         for w in (self.nombre, self.carpeta_salida, self.ancho, self.alto, self.relleno,
@@ -184,6 +195,52 @@ class FormularioPerfil(QWidget):
         self.set_perfil(Perfil("perfil"))
 
     # --- construcción -------------------------------------------------------
+    def _poner_ayudas(self) -> None:
+        """Ayuda emergente en la etiqueta de cada fila y en sus controles."""
+        def poner(clave, form, campo, *otros):
+            texto = ayuda.html(ayuda.CAMPOS[clave])
+            for w in (campo, *otros):
+                w.setToolTip(texto)
+            if form is not None:
+                etiqueta = self._etiqueta_de(form, campo)
+                if etiqueta is not None:
+                    etiqueta.setToolTip(texto)
+
+        poner("carpeta_salida", self._f_general, self.carpeta_salida)
+        poner("mostrar_en_finder", None, self.mostrar_en_finder)
+        poner("formato", self._f_formato, self.formato)
+        poner("calidad", self._f_formato, self.calidad)
+        poner("compresion_png", self._f_formato, self.compresion_png)
+        poner("compresion_tiff", self._f_formato, self.compresion_tiff)
+        poner("tamano", self._f_formato, self.ancho, self.alto, self.unidad)
+        poner("dpi", self._f_formato, self.dpi)
+        poner("dpi_origen", None, self.dpi_origen)
+        poner("no_ampliar", None, self.no_ampliar)
+        poner("ancla", self._f_encuadre, self._contenedor_ancla)
+        poner("relleno", self._f_encuadre, self.relleno, self.boton_relleno)
+        poner("icc", self._f_color, self.icc)
+        poner("intento", self._f_color, self.intento)
+        poner("punto_negro", None, self.punto_negro)
+        poner("metadatos", self._f_metadatos, self.metadatos)
+        poner("autor", self._f_metadatos, self.autor)
+        poner("copyright", self._f_metadatos, self.copyright)
+
+    @staticmethod
+    def _etiqueta_de(form: QFormLayout, widget: QWidget) -> QWidget | None:
+        """Etiqueta de la fila del formulario que contiene `widget` (directo o anidado)."""
+        def contiene(item) -> bool:
+            if item.widget() is widget:
+                return True
+            lay = item.layout()
+            return lay is not None and any(contiene(lay.itemAt(i)) for i in range(lay.count()))
+
+        for fila in range(form.rowCount()):
+            campo = form.itemAt(fila, QFormLayout.ItemRole.FieldRole)
+            if campo is not None and contiene(campo):
+                etiqueta = form.itemAt(fila, QFormLayout.ItemRole.LabelRole)
+                return etiqueta.widget() if etiqueta else None
+        return None
+
     def _fila(self, form: QFormLayout, etiqueta: str, campo, clave: str, extra_error=None):
         caja = QVBoxLayout()
         if isinstance(campo, QWidget):
@@ -203,6 +260,7 @@ class FormularioPerfil(QWidget):
         self.icc.blockSignals(True)
         self.icc.clear()
         self.icc.addItem(IGUAL, ORIGEN)
+        _ayuda_opcion(self.icc, 0, "icc", ORIGEN)
         self.icc.addItem(color.descripcion(color.SRGB), color.SRGB)
         for nombre in color.listar_icc():
             try:

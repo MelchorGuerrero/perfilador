@@ -172,3 +172,64 @@ def test_icc_desde_imagen_cancelado(form, monkeypatch):
 def test_formato_jpeg_se_muestra_como_jpg(form):
     i = form.formato.findData("jpeg")
     assert form.formato.itemText(i) == "JPG"
+
+
+# --- Ayudas emergentes (tooltips) ---
+
+def _etiqueta(form_layout, campo):
+    for fila in range(form_layout.rowCount()):
+        item = form_layout.itemAt(fila, form_layout.ItemRole.FieldRole)
+        if item is None:
+            continue
+        caja = item.layout() or item.widget()
+        if caja is campo or _contiene(caja, campo):
+            return form_layout.itemAt(fila, form_layout.ItemRole.LabelRole).widget()
+    raise AssertionError("campo no encontrado")
+
+
+def _contiene(caja, widget) -> bool:
+    from PySide6.QtWidgets import QLayout
+    if not isinstance(caja, QLayout):
+        return False
+    for i in range(caja.count()):
+        it = caja.itemAt(i)
+        if it.widget() is widget or (it.layout() and _contiene(it.layout(), widget)):
+            return True
+    return False
+
+
+def test_campos_dificiles_tienen_ayuda_en_campo_y_etiqueta(form):
+    casos = [
+        (form._f_color, form.intento), (form._f_color, form.icc),
+        (form._f_formato, form.formato), (form._f_formato, form.calidad),
+        (form._f_formato, form.compresion_png), (form._f_formato, form.compresion_tiff),
+        (form._f_formato, form.ancho), (form._f_formato, form.dpi),
+        (form._f_encuadre, form._contenedor_ancla), (form._f_encuadre, form.relleno),
+    ]
+    for layout, campo in casos:
+        assert len(campo.toolTip()) > 20, campo
+        assert _etiqueta(layout, campo).toolTip() == campo.toolTip(), campo
+
+
+def test_casillas_y_modos_tienen_ayuda(form):
+    for w in (form.punto_negro, form.no_ampliar, form.dpi_origen, form.mostrar_en_finder,
+              form.metadatos, form.carpeta_salida, *form.radios_encuadre.values()):
+        assert len(w.toolTip()) > 20, w.text() if hasattr(w, "text") else w
+
+
+def test_opciones_de_los_desplegables_tienen_ayuda(form):
+    from PySide6.QtCore import Qt
+    for combo in (form.intento, form.metadatos, form.compresion_tiff, form.formato):
+        for i in range(combo.count()):
+            assert combo.itemData(i, Qt.ItemDataRole.ToolTipRole), (combo, i)
+    assert form.icc.itemData(form.icc.findData("origen"), Qt.ItemDataRole.ToolTipRole)
+
+
+def test_ayuda_en_texto_enriquecido_para_que_se_ajuste(form):
+    assert form.intento.toolTip().startswith("<p>")
+
+
+def test_ayuda_icc_origen_sobrevive_a_recargar(form, icc_adobe):
+    from PySide6.QtCore import Qt
+    form.recargar_icc()
+    assert form.icc.itemData(form.icc.findData("origen"), Qt.ItemDataRole.ToolTipRole)
