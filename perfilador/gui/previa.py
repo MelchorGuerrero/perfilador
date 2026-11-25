@@ -39,6 +39,8 @@ class _Trabajo(QRunnable):
 
 
 class PanelPrevia(QWidget):
+    imagen_elegida = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ruta: Path | None = None
@@ -84,6 +86,7 @@ class PanelPrevia(QWidget):
 
     def set_imagen(self, ruta: Path) -> None:
         self._ruta = Path(ruta)
+        self.imagen_elegida.emit()
         self._temporizador.start()
 
     def set_perfil(self, p: Perfil) -> None:

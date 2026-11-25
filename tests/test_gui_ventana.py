@@ -306,10 +306,20 @@ def test_vista_previa_se_colapsa_arrastrando(ventana, qtbot):
     ventana.show()
     qtbot.waitExposed(ventana)
     div = ventana.division_vertical
-    assert ventana.previa.isVisible()
     assert div.isCollapsible(div.indexOf(ventana.previa))
+    div.setSizes([div.height() // 2, div.height() // 2])
+    assert ventana.previa.height() > 0
     div.setSizes([div.height(), 0])     # equivale a arrastrar el asa hasta el borde
     assert not ventana.previa.isVisible() or ventana.previa.height() == 0
     assert div.sizes()[1] == 0
     div.setSizes([div.height() // 2, div.height() // 2])
     assert ventana.previa.height() > 0
+
+
+def test_vista_previa_empieza_colapsada_y_se_abre_al_elegir_imagen(ventana, qtbot, tmp_path):
+    ventana.show()
+    qtbot.waitExposed(ventana)
+    div = ventana.division_vertical
+    assert div.sizes()[1] == 0
+    ventana.previa.set_imagen(tmp_path / "foto.jpg")
+    assert div.sizes()[1] > 0

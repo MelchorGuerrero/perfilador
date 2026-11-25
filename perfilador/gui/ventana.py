@@ -58,6 +58,8 @@ class VentanaPrincipal(QMainWindow):
         self.division_vertical.setStretchFactor(0, 1)
         self.division_vertical.setCollapsible(0, False)
         self.division_vertical.setCollapsible(1, True)
+        self.division_vertical.setSizes([1, 0])     # sin imagen de muestra: colapsada
+        self.previa.imagen_elegida.connect(self._mostrar_previa)
         der.addWidget(self.division_vertical, 1)
         panel_der = QWidget()
         panel_der.setLayout(der)
@@ -88,6 +90,13 @@ class VentanaPrincipal(QMainWindow):
             self._sincronizar_acciones()
         self._recargar_lista(elegir=perfiles.listar()[0])
         self.resize(1000, 900)
+
+    def _mostrar_previa(self) -> None:
+        """Al elegir una imagen, abre la vista previa si estaba colapsada."""
+        tamanos = self.division_vertical.sizes()
+        if tamanos[1] == 0:
+            total = sum(tamanos)
+            self.division_vertical.setSizes([total // 2, total - total // 2])
 
     # --- diálogos (se reemplazan en los tests) -------------------------------
     def _confirmar(self, texto: str) -> bool:
