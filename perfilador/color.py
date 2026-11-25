@@ -125,3 +125,34 @@ def convertir(img: Image.Image, origen: ImageCms.ImageCmsProfile, destino: str,
     if alfa is not None and modo_salida == "RGB":
         out.putalpha(alfa)
     return out
+
+
+def _perfil_de_bytes(datos: bytes | None) -> ImageCms.ImageCmsProfile | None:
+    if not datos:
+        return None
+    try:
+        return ImageCms.ImageCmsProfile(io.BytesIO(datos))
+    except (OSError, ImageCms.PyCMSError):
+        return None
+
+
+def a_srgb(img: Image.Image, icc: bytes | None) -> Image.Image:
+    """Convierte una imagen RGB, L o CMYK (sin alfa) a sRGB usando su perfil, si lo tiene."""
+    perfil = _perfil_de_bytes(icc)
+    if perfil is None:
+        return img.convert("RGB")
+    t = ImageCms.buildTransform(perfil, perfil_srgb(), img.mode, "RGB")
+    return ImageCms.applyTransform(img, t)
+
+
+def relleno_en_modo(color: str, icc: bytes | None, modo: str) -> tuple[int, ...]:
+    """Color #RRGGBB (sRGB) expresado en el modo y el perfil del original (sin alfa)."""
+    base = modo[:-1] if modo in ("RGBA", "LA") else modo
+    px = Image.new("RGB", (1, 1), hex_a_rgb(color))
+    perfil = _perfil_de_bytes(icc)
+    if perfil is None:
+        valor = px.convert(base).getpixel((0, 0))
+    else:
+        t = ImageCms.buildTransform(perfil_srgb(), perfil, "RGB", base)
+        valor = ImageCms.applyTransform(px, t).getpixel((0, 0))
+    return valor if isinstance(valor, tuple) else (valor,)

@@ -47,6 +47,10 @@ el submenú, y el menú *Nemo* permite reinstalar o quitar las acciones. Si ya t
 - Carpeta `Fotos/` → `Fotos (cliente1)/`, con las subcarpetas replicadas.
 - Si la carpeta de salida existe se usa `… (2)`. Si alguna imagen falla, queda `errores.txt`.
 
+Formato, encuadre, DPI y perfil ICC admiten **«Igual al origen»**: ese aspecto no se cambia.
+Con formato «origen», RAW sale en TIFF y BMP/GIF en PNG. Con ICC «origen» no hay conversión de
+color; CMYK y gris se conservan salvo que el formato de salida no los admita (entonces, sRGB).
+
 Datos: `~/.config/perfilador/` en Linux y `~/Library/Application Support/Perfilador/` en macOS.
 
 ## Limitaciones conocidas

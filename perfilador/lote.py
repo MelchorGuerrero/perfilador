@@ -56,12 +56,12 @@ def _recorrer(carpeta: Path):
 
 
 def planificar(perfil: Perfil, entradas: list[Path]) -> list[Tarea]:
-    ext = imagen.EXTENSION[perfil.formato]
     reservadas: set[Path] = set()
     usados: dict[Path, set[str]] = defaultdict(set)
     tareas: list[Tarea] = []
 
     def destino_en(dir_destino: Path, origen: Path) -> Path:
+        ext = imagen.EXTENSION[imagen.formato_salida(perfil, origen)]
         stem, n = origen.stem, 1
         nombre = f"{stem}{ext}"
         while nombre.casefold() in usados[dir_destino]:

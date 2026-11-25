@@ -31,19 +31,19 @@ la variable de entorno `PERFILADOR_HOME` (usada por los tests).
 
 | Grupo | Campo | Valores |
 |---|---|---|
-| General | `version` | entero, hoy `1` |
+| General | `version` | entero, hoy `2` (la v2 añade el valor `origen`) |
 | | `nombre` | texto; único; caracteres válidos para nombre de archivo |
 | | `carpeta_salida` | texto; por defecto igual a `nombre` |
 | | `mostrar_en_finder` | bool, por defecto `true` |
-| Formato | `formato` | `jpeg` · `png` · `tiff` · `webp` · `heic` |
+| Formato | `formato` | `origen` · `jpeg` · `png` · `tiff` · `webp` · `heic` |
 | Tamaño | `ancho`, `alto` | número > 0 o `null` |
 | | `unidad` | `px` · `cm` · `in` |
 | | `no_ampliar` | bool; si es `true` la imagen nunca se agranda |
-| Encuadre | `encuadre` | `recortar` · `encajar` · `limitar` |
+| Encuadre | `encuadre` | `origen` · `recortar` · `encajar` · `limitar` |
 | | `ancla` | `arriba-izq` `arriba` `arriba-der` `izq` `centro` `der` `abajo-izq` `abajo` `abajo-der` (solo `recortar`) |
 | | `relleno` | color `#RRGGBB` en sRGB, por defecto `#FFFFFF` |
-| DPI | `dpi` | entero > 0 |
-| Color | `icc` | `srgb` (incluido) o nombre de archivo dentro de `icc/` |
+| DPI | `dpi` | entero > 0 o `origen` |
+| Color | `icc` | `origen`, `srgb` (incluido) o nombre de archivo dentro de `icc/` |
 | | `intento` | `perceptual` · `relativo` |
 | | `punto_negro` | bool (compensación de punto negro) |
 | Calidad | `calidad` | 1–100 (jpeg, webp, heic) |
@@ -52,11 +52,29 @@ la variable de entorno `PERFILADOR_HOME` (usada por los tests).
 | Metadatos | `metadatos` | `conservar` · `quitar_gps` · `quitar_todo` |
 | | `autor`, `copyright` | texto o `null` |
 
+### «Igual al origen» (`origen`)
+
+`formato`, `encuadre`, `dpi` e `icc` admiten `origen`: ese aspecto de la imagen no se cambia.
+En el editor aparece como «Igual al origen». (Para metadatos, el equivalente es `conservar`.)
+
+- `formato`: la salida usa el formato del original según su extensión (jpg/jpeg → JPEG,
+  png → PNG, tif/tiff → TIFF, webp → WebP, heic/heif → HEIC). Reserva fija para lo que no se
+  puede escribir: RAW → TIFF, BMP/GIF → PNG. Si `icc` es CMYK y ese formato no admite CMYK, la
+  imagen sale en TIFF.
+- `encuadre`: no se escala, ni recorta, ni pinta lienzo; `ancho`, `alto`, `ancla`, `relleno`
+  y `no_ampliar` no se usan.
+- `dpi`: se escribe el DPI del original; si no lo indica, no se escribe DPI. Para convertir
+  `cm`/`in` a píxeles se usa ese DPI, o 72 si falta.
+- `icc`: no hay conversión de color. Se incrusta el ICC del original (ninguno si no tenía).
+  CMYK y escala de grises conservan su modo. Si el formato de salida no admite ese modo (CMYK en
+  PNG/WebP/HEIC, gris en WebP/HEIC) se convierte a sRGB con el perfil del original y se incrusta
+  sRGB. `intento` y `punto_negro` no se usan.
+
 ### Reglas de validación
 
 - `recortar` y `encajar` exigen `ancho` y `alto`. `limitar` exige al menos uno.
 - Píxeles con `cm`/`in`: `round(valor / 2.54 * dpi)` y `round(valor * dpi)`.
-- Un `icc` CMYK solo se admite con `jpeg` o `tiff`.
+- Un `icc` CMYK solo se admite con `jpeg`, `tiff` u `origen`.
 - `ancla` solo aplica a `recortar`; `relleno` aplica a `encajar` y al aplanado de transparencia.
 - Un perfil con `version` mayor que la soportada se rechaza con mensaje claro; uno con `version`
   menor se migra al cargar.
@@ -100,7 +118,8 @@ Paquete Python sin dependencias de Qt.
   - Archivos sueltos de la carpeta `X` → `X/<carpeta_salida>/`.
   - Carpeta `F` → carpeta hermana `F (<carpeta_salida>)/`, replicando subcarpetas.
   - Si la carpeta de salida existe se usa `… (2)`, `… (3)`… Nunca se sobrescribe.
-- Nombre de archivo: el original con la extensión del formato. Si dos salidas chocan en la misma
+- Nombre de archivo: el original con la extensión del formato (con `formato: origen`, la de
+  cada imagen). Si dos salidas chocan en la misma
   carpeta, la segunda recibe `-2`, la tercera `-3`…
 - Paralelismo: `ProcessPoolExecutor` con un proceso por núcleo.
 - Errores: un fallo por imagen no detiene el lote. Al terminar, si hubo errores, se escribe

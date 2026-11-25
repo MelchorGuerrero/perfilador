@@ -11,17 +11,18 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
 
 from perfilador import color
 from perfilador.geometria import ANCLAS
-from perfilador.perfiles import Perfil
+from perfilador.perfiles import ORIGEN, Perfil
 
-FORMATOS = [("jpeg", "JPEG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"), ("heic", "HEIC")]
+IGUAL = "Igual al origen"
+FORMATOS = [(ORIGEN, IGUAL), ("jpeg", "JPEG"), ("png", "PNG"), ("tiff", "TIFF"), ("webp", "WebP"), ("heic", "HEIC")]
 UNIDADES = [("px", "px"), ("cm", "cm"), ("in", "pulgadas")]
-ENCUADRES = [("recortar", "Recortar para llenar"), ("encajar", "Encajar con relleno"),
+ENCUADRES = [(ORIGEN, IGUAL), ("recortar", "Recortar para llenar"), ("encajar", "Encajar con relleno"),
              ("limitar", "Limitar")]
 INTENTOS = [("perceptual", "Perceptual"), ("relativo", "Colorimétrico relativo")]
 TIFF = [("ninguna", "Sin compresión"), ("lzw", "LZW"), ("zip", "ZIP")]
 METADATOS = [("conservar", "Conservar todo"), ("quitar_gps", "Quitar solo la ubicación GPS"),
              ("quitar_todo", "Quitar todo")]
-_CON_CALIDAD = ("jpeg", "webp", "heic")
+_CON_CALIDAD = ("jpeg", "webp", "heic", ORIGEN)
 
 
 def _combo(opciones) -> QComboBox:
@@ -78,6 +79,7 @@ class FormularioPerfil(QWidget):
             campo.setPlaceholderText("libre")
         self.unidad = _combo(UNIDADES)
         self.dpi = QSpinBox(minimum=1, maximum=4800)
+        self.dpi_origen = QCheckBox(IGUAL)
         self.no_ampliar = QCheckBox("No ampliar imágenes más pequeñas")
         self._fila(f, "Formato", self.formato, "formato")
         self._fila(f, "Calidad", self.calidad, "calidad")
@@ -89,8 +91,13 @@ class FormularioPerfil(QWidget):
         tam.addWidget(QLabel("Alto"))
         tam.addWidget(self.alto)
         tam.addWidget(self.unidad)
+        self._fila_tamano = f.rowCount()
         self._fila(f, "Tamaño", tam, "ancho", extra_error="alto")
-        self._fila(f, "DPI", self.dpi, "dpi")
+        fila_dpi = QHBoxLayout()
+        fila_dpi.addWidget(self.dpi, 1)
+        fila_dpi.addWidget(self.dpi_origen)
+        self._fila(f, "DPI", fila_dpi, "dpi")
+        self._fila_no_ampliar = f.rowCount()
         f.addRow("", self.no_ampliar)
         raiz.addWidget(g)
 
@@ -128,7 +135,7 @@ class FormularioPerfil(QWidget):
         raiz.addWidget(g)
 
         g = QGroupBox("Color")
-        f = QFormLayout(g)
+        self._f_color = f = QFormLayout(g)
         fila_icc = QHBoxLayout()
         self.icc = QComboBox()
         self.boton_importar_icc = QPushButton("Importar .icc…")
@@ -162,7 +169,7 @@ class FormularioPerfil(QWidget):
             w.currentIndexChanged.connect(self._al_cambiar)
         for w in (self.calidad, self.compresion_png, self.dpi):
             w.valueChanged.connect(self._al_cambiar)
-        for w in (self.mostrar_en_finder, self.no_ampliar, self.punto_negro):
+        for w in (self.mostrar_en_finder, self.no_ampliar, self.punto_negro, self.dpi_origen):
             w.toggled.connect(self._al_cambiar)
         self.grupo_encuadre.buttonToggled.connect(self._al_cambiar)
         self.grupo_ancla.buttonToggled.connect(self._al_cambiar)
@@ -189,6 +196,7 @@ class FormularioPerfil(QWidget):
         actual = elegir or self.icc.currentData()
         self.icc.blockSignals(True)
         self.icc.clear()
+        self.icc.addItem(IGUAL, ORIGEN)
         self.icc.addItem(color.descripcion(color.SRGB), color.SRGB)
         for nombre in color.listar_icc():
             try:
@@ -214,7 +222,8 @@ class FormularioPerfil(QWidget):
             self.ancho.setText("" if p.ancho is None else f"{p.ancho:g}")
             self.alto.setText("" if p.alto is None else f"{p.alto:g}")
             _elegir(self.unidad, p.unidad)
-            self.dpi.setValue(p.dpi)
+            self.dpi_origen.setChecked(p.dpi == ORIGEN)
+            self.dpi.setValue(72 if p.dpi == ORIGEN else p.dpi)
             self.no_ampliar.setChecked(p.no_ampliar)
             self.radios_encuadre.get(p.encuadre, self.radios_encuadre["limitar"]).setChecked(True)
             self.botones_ancla.get(p.ancla, self.botones_ancla["centro"]).setChecked(True)
@@ -248,7 +257,7 @@ class FormularioPerfil(QWidget):
             encuadre=encuadre,
             ancla=ancla,
             relleno=self.relleno.text().strip().upper(),
-            dpi=self.dpi.value(),
+            dpi=ORIGEN if self.dpi_origen.isChecked() else self.dpi.value(),
             icc=self.icc.currentData(),
             intento=self.intento.currentData(),
             punto_negro=self.punto_negro.isChecked(),
@@ -275,14 +284,23 @@ class FormularioPerfil(QWidget):
     def _actualizar_visibilidad(self) -> None:
         fmt = self.formato.currentData()
         self._f_formato.setRowVisible(1, fmt in _CON_CALIDAD)
-        self._f_formato.setRowVisible(2, fmt == "png")
-        self._f_formato.setRowVisible(3, fmt == "tiff")
+        self._f_formato.setRowVisible(2, fmt in ("png", ORIGEN))
+        self._f_formato.setRowVisible(3, fmt in ("tiff", ORIGEN))
         encuadre = next((k for k, r in self.radios_encuadre.items() if r.isChecked()), "limitar")
+        self._f_formato.setRowVisible(self._fila_tamano, encuadre != ORIGEN)
+        self._f_formato.setRowVisible(self._fila_no_ampliar, encuadre != ORIGEN)
         self._f_encuadre.setRowVisible(1, encuadre == "recortar")
         self._f_encuadre.setRowVisible(2, encuadre == "encajar")
+        self.dpi.setEnabled(not self.dpi_origen.isChecked())
+        icc_origen = self.icc.currentData() == ORIGEN
+        self._f_color.setRowVisible(2, not icc_origen)
+        self._f_color.setRowVisible(3, not icc_origen)
 
     def _actualizar_info_icc(self) -> None:
         nombre = self.icc.currentData()
+        if nombre == ORIGEN:
+            self.info_icc.setText("Sin conversión: se conserva el perfil de cada imagen")
+            return
         try:
             self.info_icc.setText(f"Espacio de color: {color.espacio(nombre)}")
         except (color.ColorError, TypeError):

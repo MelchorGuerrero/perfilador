@@ -213,3 +213,54 @@ def test_importar_icc_embebido_con_nombre_peligroso(tmp_path, icc_adobe):
     destino.write_text(json.dumps(d))
     with pytest.raises(PerfilError):
         perfiles.leer_exportado(destino)
+
+
+# --- «Igual al origen» ---
+
+def _todo_origen(**cambios) -> Perfil:
+    return Perfil("p", formato="origen", encuadre="origen", dpi="origen", icc="origen",
+                  ancho=None, alto=None, **cambios)
+
+
+def test_origen_es_valido_en_los_cuatro_campos():
+    assert perfiles.validar(_todo_origen()) == {}
+
+
+def test_encuadre_origen_no_exige_tamano():
+    assert perfiles.validar(Perfil("p", encuadre="origen", ancho=None, alto=None)) == {}
+
+
+def test_formato_origen_admite_icc_cmyk(icc_fogra):
+    assert perfiles.validar(Perfil("p", formato="origen", icc=icc_fogra)) == {}
+
+
+@pytest.mark.parametrize("valor", ["300", "otro", 0, None])
+def test_dpi_texto_que_no_es_origen_falla(valor):
+    assert "dpi" in perfiles.validar(Perfil("p", dpi=valor))
+
+
+def test_origen_no_vale_en_otros_campos():
+    assert "unidad" in perfiles.validar(Perfil("p", unidad="origen"))
+    assert "metadatos" in perfiles.validar(Perfil("p", metadatos="origen"))
+
+
+def test_guardar_y_cargar_origen():
+    perfiles.guardar(_todo_origen())
+    d = json.loads((rutas.perfiles_dir() / "p.json").read_text())
+    assert d["formato"] == d["encuadre"] == d["dpi"] == d["icc"] == "origen"
+    assert d["version"] == 2
+    assert perfiles.cargar("p") == _todo_origen()
+
+
+def test_perfil_v1_se_carga_en_v2():
+    (rutas.perfiles_dir() / "x.json").write_text(json.dumps(
+        {"nombre": "x", "formato": "png", "dpi": 300, "version": 1}))
+    p = perfiles.cargar("x")
+    assert (p.formato, p.dpi, p.version) == ("png", 300, 2)
+
+
+def test_exportar_icc_origen_sin_embebido(tmp_path):
+    perfiles.guardar(_todo_origen())
+    perfiles.exportar("p", tmp_path / "p.json")
+    d = json.loads((tmp_path / "p.json").read_text())
+    assert "icc_embebido" not in d and d["icc"] == "origen"

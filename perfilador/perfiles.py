@@ -11,7 +11,8 @@ from pathlib import Path
 from perfilador import color, rutas
 from perfilador.geometria import ANCLAS
 
-VERSION = 1
+VERSION = 2
+ORIGEN = "origen"   # «Igual al origen»: no se cambia ese aspecto de la imagen
 FORMATOS = ("jpeg", "png", "tiff", "webp", "heic")
 UNIDADES = ("px", "cm", "in")
 ENCUADRES = ("recortar", "encajar", "limitar")
@@ -42,7 +43,7 @@ class Perfil:
     encuadre: str = "limitar"
     ancla: str = "centro"
     relleno: str = "#FFFFFF"
-    dpi: int = 72
+    dpi: int | str = 72
     icc: str = color.SRGB
     intento: str = "perceptual"
     punto_negro: bool = True
@@ -98,9 +99,11 @@ def _errores_de_tipo(p: Perfil) -> dict[str, str]:
         v = getattr(p, campo)
         if v is not None and not _es_numero(v):
             e[campo] = "Tipo no válido"
-    for campo in ("dpi", "calidad", "compresion_png"):
+    for campo in ("calidad", "compresion_png"):
         if not _es_entero(getattr(p, campo)):
             e[campo] = "Tipo no válido"
+    if not (_es_entero(p.dpi) or p.dpi == ORIGEN):
+        e["dpi"] = "Tipo no válido"
     return e
 
 
@@ -113,11 +116,11 @@ def validar(p: Perfil) -> dict[str, str]:
     if bien("carpeta_salida") and p.carpeta_salida is not None \
             and (msg := validar_nombre(p.carpeta_salida)):
         e["carpeta_salida"] = msg.replace("El nombre", "La carpeta")
-    if bien("formato") and p.formato not in FORMATOS:
+    if bien("formato") and p.formato not in FORMATOS + (ORIGEN,):
         e["formato"] = "Formato no admitido"
     if bien("unidad") and p.unidad not in UNIDADES:
         e["unidad"] = "Unidad no admitida"
-    if bien("encuadre") and p.encuadre not in ENCUADRES:
+    if bien("encuadre") and p.encuadre not in ENCUADRES + (ORIGEN,):
         e["encuadre"] = "Encuadre no admitido"
     if bien("ancla") and p.ancla not in ANCLAS:
         e["ancla"] = "Ancla no admitida"
@@ -134,7 +137,7 @@ def validar(p: Perfil) -> dict[str, str]:
         e["ancho"] = "Indica al menos el ancho o el alto"
     if bien("relleno") and not _HEX.match(p.relleno or ""):
         e["relleno"] = "Usa un color #RRGGBB"
-    if bien("dpi") and not p.dpi > 0:
+    if bien("dpi") and p.dpi != ORIGEN and not p.dpi > 0:
         e["dpi"] = "Debe ser un entero mayor que 0"
     if bien("intento") and p.intento not in INTENTOS:
         e["intento"] = "Intento no admitido"
@@ -146,10 +149,11 @@ def validar(p: Perfil) -> dict[str, str]:
         e["compresion_tiff"] = "Compresión no admitida"
     if bien("metadatos") and p.metadatos not in METADATOS:
         e["metadatos"] = "Opción no admitida"
-    if bien("icc"):
+    if bien("icc") and p.icc != ORIGEN:
         try:
             esp = color.espacio(p.icc)
-            if esp == "CMYK" and bien("formato") and p.formato not in FORMATOS_CMYK:
+            # Con formato «origen», la imagen que no admita CMYK sale en TIFF.
+            if esp == "CMYK" and bien("formato") and p.formato not in FORMATOS_CMYK + (ORIGEN,):
                 e["icc"] = "Un perfil CMYK solo se admite con JPEG o TIFF"
             elif esp not in ("RGB", "CMYK"):
                 e["icc"] = f"Perfil {esp} no admitido; usa uno RGB o CMYK"
@@ -172,7 +176,7 @@ def desde_dict(d: dict) -> Perfil:
     if version > VERSION:
         raise PerfilError(f"El perfil usa la versión {version}; esta app admite hasta la {VERSION}. "
                           "Actualiza Perfilador.")
-    # Migraciones futuras: if version < 2: ...
+    # v1 → v2 solo añade el valor «origen»: los datos v1 valen tal cual.
     campos = {f.name for f in dataclasses.fields(Perfil)}
     datos = {k: v for k, v in d.items() if k in campos}
     datos["version"] = VERSION
@@ -263,7 +267,7 @@ def exportar(nombre: str, destino: Path) -> None:
     p = cargar(nombre)
     datos = a_dict(p)
     try:
-        if p.icc != color.SRGB:
+        if p.icc not in (color.SRGB, ORIGEN):
             crudo = (rutas.icc_dir() / p.icc).read_bytes()
             datos["icc_embebido"] = {"nombre": p.icc, "datos": base64.b64encode(crudo).decode()}
         Path(destino).write_text(json.dumps(datos, ensure_ascii=False, indent=2),

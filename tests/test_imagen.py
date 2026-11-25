@@ -1,8 +1,11 @@
 # archivo: tests/test_imagen.py
+import io
+from pathlib import Path
+
 import pytest
 from PIL import Image, ImageCms
 
-from conftest import ADOBE
+from conftest import ADOBE, FOGRA
 from imagenes import exif_con_gps, foto
 from perfilador import imagen, metadatos
 from perfilador.perfiles import Perfil
@@ -167,3 +170,153 @@ def test_encajar_rgba_pinta_el_relleno_opaco(tmp_path):
     assert out.mode == "RGBA"
     assert out.getpixel((150, 10)) == (255, 255, 255, 255)
     assert out.getpixel((150, 150))[3] == 0
+
+
+# --- «Igual al origen» ---
+
+@pytest.mark.parametrize("nombre,esperado", [
+    ("a.jpg", "jpeg"), ("a.JPEG", "jpeg"), ("a.png", "png"), ("a.tif", "tiff"),
+    ("a.tiff", "tiff"), ("a.webp", "webp"), ("a.heic", "heic"), ("a.heif", "heic"),
+    ("a.nef", "tiff"), ("a.dng", "tiff"), ("a.bmp", "png"), ("a.gif", "png"),
+])
+def test_formato_salida_igual_al_origen(nombre, esperado):
+    assert imagen.formato_salida(Perfil("p", formato="origen"), Path(nombre)) == esperado
+
+
+def test_formato_salida_fijo():
+    assert imagen.formato_salida(Perfil("p", formato="webp"), Path("a.png")) == "webp"
+
+
+def test_formato_origen_con_icc_cmyk_sin_soporte_pasa_a_tiff(icc_fogra):
+    p = Perfil("p", formato="origen", icc=icc_fogra)
+    assert imagen.formato_salida(p, Path("a.png")) == "tiff"
+    assert imagen.formato_salida(p, Path("a.jpg")) == "jpeg"
+
+
+def test_formato_origen_escribe_el_mismo_formato(tmp_path):
+    for nombre, pil in (("a.png", "PNG"), ("b.jpg", "JPEG"), ("c.tif", "TIFF"),
+                        ("d.webp", "WEBP")):
+        src = foto(tmp_path / nombre)
+        p = Perfil("p", formato="origen")
+        ext = imagen.EXTENSION[imagen.formato_salida(p, src)]
+        out = imagen.procesar_imagen(p, src, tmp_path / "o" / f"x{ext}")
+        assert _abrir(out).format == pil
+
+
+def test_encuadre_origen_no_cambia_los_pixeles(tmp_path):
+    src = tmp_path / "ruido.png"
+    original = Image.effect_noise((123, 77), 80).convert("RGB")
+    original.save(src)
+    p = Perfil("p", formato="png", encuadre="origen", ancho=None, alto=None)
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.png"))
+    assert out.size == (123, 77)
+    assert out.tobytes() == original.tobytes()
+
+
+def test_dpi_origen_copia_el_del_original(tmp_path):
+    src = foto(tmp_path / "a.jpg", dpi=(240, 240))
+    out = _abrir(imagen.procesar_imagen(Perfil("p", dpi="origen"), src, tmp_path / "o.jpg"))
+    assert tuple(round(v) for v in out.info["dpi"]) == (240, 240)
+
+
+def test_dpi_origen_sin_dpi_no_escribe_dpi(tmp_path):
+    src = foto(tmp_path / "a.png")
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="png", dpi="origen"), src,
+                                        tmp_path / "o.png"))
+    assert "dpi" not in out.info
+
+
+def test_dpi_origen_con_cm_usa_el_dpi_del_original(tmp_path):
+    src = foto(tmp_path / "a.jpg", (3000, 2000), dpi=(254, 254))
+    p = Perfil("p", encuadre="recortar", ancho=10, alto=10, unidad="cm", dpi="origen")
+    assert _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.jpg")).size == (1000, 1000)
+
+
+def test_dpi_origen_con_cm_sin_dpi_usa_72(tmp_path):
+    src = foto(tmp_path / "a.png", (3000, 2000))
+    p = Perfil("p", encuadre="recortar", ancho=2.54, alto=2.54, unidad="in", dpi="origen")
+    assert _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.jpg")).size == (183, 183)
+
+
+def test_icc_origen_no_convierte_y_conserva_el_perfil(tmp_path):
+    src = foto(tmp_path / "a.png", (20, 20), color=(255, 0, 0),
+               icc_profile=ADOBE.read_bytes())
+    p = Perfil("p", formato="png", icc="origen", ancho=20, alto=20)
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.png"))
+    assert out.info["icc_profile"] == ADOBE.read_bytes()
+    assert out.getpixel((10, 10)) == (255, 0, 0)
+
+
+def test_icc_origen_sin_perfil_no_incrusta_nada(tmp_path):
+    src = foto(tmp_path / "a.png", (20, 20))
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="png", icc="origen"), src,
+                                        tmp_path / "o.png"))
+    assert "icc_profile" not in out.info
+
+
+def test_icc_origen_conserva_cmyk(tmp_path):
+    src = foto(tmp_path / "a.jpg", (40, 40), modo="CMYK", color=(0, 100, 200, 10),
+               icc_profile=FOGRA.read_bytes())
+    p = Perfil("p", formato="origen", icc="origen", encuadre="origen", ancho=None, alto=None)
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.jpg"))
+    assert out.format == "JPEG" and out.mode == "CMYK"
+    assert out.info["icc_profile"] == FOGRA.read_bytes()
+
+
+def test_icc_origen_conserva_gris(tmp_path):
+    src = foto(tmp_path / "a.png", (20, 20), modo="L", color=100)
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="origen", icc="origen"), src,
+                                        tmp_path / "o.png"))
+    assert out.mode == "L"
+
+
+def test_icc_origen_cmyk_a_png_pasa_a_srgb(tmp_path):
+    src = foto(tmp_path / "a.tif", (20, 20), modo="CMYK", color=(0, 0, 0, 0),
+               icc_profile=FOGRA.read_bytes())
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="png", icc="origen"), src,
+                                        tmp_path / "o.png"))
+    assert out.mode == "RGB"
+    assert ImageCms.getProfileDescription(
+        ImageCms.ImageCmsProfile(io.BytesIO(out.info["icc_profile"]))).strip() == "sRGB built-in"
+    assert min(out.getpixel((10, 10))) > 230
+
+
+def test_icc_origen_gris_a_webp_pasa_a_rgb(tmp_path):
+    src = foto(tmp_path / "a.png", (20, 20), modo="L", color=100)
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="webp", icc="origen"), src,
+                                        tmp_path / "o.webp"))
+    assert out.mode == "RGB"
+
+
+def test_icc_origen_encajar_cmyk_rellena_en_cmyk(tmp_path):
+    src = foto(tmp_path / "a.tif", (300, 100), modo="CMYK", color=(0, 0, 0, 255),
+               icc_profile=FOGRA.read_bytes())
+    p = Perfil("p", formato="origen", icc="origen", encuadre="encajar", ancho=300, alto=300,
+               relleno="#FFFFFF")
+    out = _abrir(imagen.procesar_imagen(p, src, tmp_path / "o.tif"))
+    assert out.mode == "CMYK" and out.size == (300, 300)
+    assert max(out.getpixel((150, 10))) < 10
+    assert out.getpixel((150, 150))[3] > 240
+
+
+def test_icc_origen_rgba_a_jpeg_se_aplana(tmp_path):
+    src = foto(tmp_path / "a.png", (10, 10), modo="RGBA", color=(0, 0, 0, 0))
+    out = _abrir(imagen.procesar_imagen(Perfil("p", icc="origen", relleno="#00FF00"), src,
+                                        tmp_path / "o.jpg"))
+    assert out.mode == "RGB" and out.getpixel((5, 5))[1] > 240
+
+
+def test_vista_previa_todo_origen(tmp_path):
+    src = foto(tmp_path / "a.tif", (300, 200), modo="CMYK", color=(0, 0, 0, 0))
+    p = Perfil("p", formato="origen", encuadre="origen", dpi="origen", icc="origen",
+               ancho=None, alto=None)
+    v = imagen.vista_previa(p, src, lado=150)
+    assert v.tamano == (300, 200) and v.modo == "CMYK" and v.marco is None
+    assert v.resultado.mode == "RGB"
+
+
+def test_icc_origen_gris_con_alfa_a_webp_conserva_alfa(tmp_path):
+    src = foto(tmp_path / "a.png", (20, 20), modo="LA", color=(10, 0))
+    out = _abrir(imagen.procesar_imagen(Perfil("p", formato="webp", icc="origen"), src,
+                                        tmp_path / "o.webp"))
+    assert out.mode == "RGBA" and out.getpixel((10, 10))[3] == 0

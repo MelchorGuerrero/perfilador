@@ -81,3 +81,53 @@ def test_icc_desaparecido_se_conserva(form):
 
 def test_texto_de_la_casilla_del_menu(form):
     assert form.mostrar_en_finder.text() == "Mostrar en el menú de clic derecho"
+
+
+def _todo_origen():
+    return Perfil("p", formato="origen", encuadre="origen", dpi="origen", icc="origen",
+                  ancho=None, alto=None)
+
+
+def test_ida_y_vuelta_origen(form):
+    form.set_perfil(_todo_origen())
+    assert form.perfil() == _todo_origen()
+    form.dpi_origen.setChecked(False)
+    form.dpi.setValue(150)
+    assert form.perfil().dpi == 150
+
+
+def test_dpi_origen_desactiva_el_numero(form):
+    form.set_perfil(Perfil("p", dpi="origen"))
+    assert form.dpi_origen.isChecked() and not form.dpi.isEnabled()
+    form.set_perfil(Perfil("p", dpi=300))
+    assert not form.dpi_origen.isChecked() and form.dpi.isEnabled()
+
+
+def test_formato_origen_muestra_todas_las_compresiones(form):
+    form.set_perfil(Perfil("p", formato="origen"))
+    f = form._f_formato
+    assert f.isRowVisible(1) and f.isRowVisible(2) and f.isRowVisible(3)
+
+
+def test_encuadre_origen_oculta_tamano_y_relleno(form):
+    form.set_perfil(Perfil("p", encuadre="origen", ancho=None, alto=None))
+    assert not form._f_formato.isRowVisible(form._fila_tamano)
+    assert not form._f_formato.isRowVisible(form._fila_no_ampliar)
+    assert not form._f_encuadre.isRowVisible(1) and not form._f_encuadre.isRowVisible(2)
+    form.set_perfil(Perfil("p"))
+    assert form._f_formato.isRowVisible(form._fila_tamano)
+
+
+def test_icc_origen_oculta_intento(form):
+    form.set_perfil(Perfil("p", icc="origen"))
+    assert form.icc.currentData() == "origen"
+    assert not form._f_color.isRowVisible(2) and not form._f_color.isRowVisible(3)
+    form.set_perfil(Perfil("p"))
+    assert form._f_color.isRowVisible(2)
+
+
+def test_textos_igual_al_origen(form):
+    assert form.formato.itemText(0) == "Igual al origen"
+    assert form.icc.itemText(0) == "Igual al origen"
+    assert form.radios_encuadre["origen"].text() == "Igual al origen"
+    assert form.dpi_origen.text() == "Igual al origen"

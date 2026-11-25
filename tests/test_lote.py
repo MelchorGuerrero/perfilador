@@ -156,3 +156,22 @@ def test_texto_resumen():
     assert texto_resumen(Resumen(total=1, correctas=1), "c") == "1 imagen → c"
     assert texto_resumen(Resumen(total=3, correctas=1, cancelado=True), "c") == \
         "1 imagen → c · cancelado"
+
+
+def test_formato_origen_conserva_extensiones(tmp_path):
+    a = foto(tmp_path / "F" / "foto.png")
+    b = foto(tmp_path / "F" / "foto.jpg")
+    c = foto(tmp_path / "F" / "otra.gif")
+    p = Perfil("cliente1", formato="origen", encuadre="origen", ancho=None, alto=None)
+    r = lote.procesar(p, [a, b, c], trabajadores=1)
+    assert r.correctas == 3
+    assert _rel(tmp_path, (tmp_path / "F" / "cliente1").iterdir()) == [
+        "F/cliente1/foto.jpg", "F/cliente1/foto.png", "F/cliente1/otra.png"]
+
+
+def test_formato_origen_raw_va_a_tiff(tmp_path):
+    raw = tmp_path / "F" / "a.nef"
+    raw.parent.mkdir()
+    raw.write_bytes(b"raw")
+    tareas = lote.planificar(Perfil("c", formato="origen"), [raw])
+    assert tareas[0].destino.name == "a.tif"
