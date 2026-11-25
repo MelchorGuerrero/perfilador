@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,39 @@ def test_desktop_valido(tmp_path):
         "@EXEC@", "/home/x/.local/bin/perfilador"), encoding="utf-8")
     r = subprocess.run(["desktop-file-validate", str(f)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+ICONO = LINUX / "perfilador.svg"
+
+
+def test_icono_es_un_svg_escalable_y_autocontenido():
+    raiz = ET.parse(ICONO).getroot()
+    assert raiz.tag == "{http://www.w3.org/2000/svg}svg"
+    assert raiz.get("viewBox") == "0 0 140 140"
+    assert raiz.get("width") is None and raiz.get("height") is None
+    etiquetas = {e.tag.rsplit("}", 1)[-1] for e in raiz.iter()}
+    assert not etiquetas & {"image", "script", "foreignObject", "text"}
+    assert ICONO.stat().st_size < 8_000
+
+
+def test_desktop_usa_el_icono_propio():
+    assert "\nIcon=perfilador\n" in DESKTOP.read_text(encoding="utf-8")
+
+
+def test_instalar_copia_el_icono_al_tema_hicolor():
+    codigo = INSTALAR.read_text(encoding="utf-8")
+    assert "icons/hicolor/scalable/apps" in codigo
+    assert "perfilador.svg" in codigo
+
+
+def test_desinstalar_quita_el_icono(tmp_path):
+    casa = tmp_path / "casa"
+    _instalacion_simulada(casa)
+    icono = casa / ".local" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "perfilador.svg"
+    icono.parent.mkdir(parents=True)
+    icono.write_text("<svg/>")
+    assert _correr(DESINSTALAR, casa).returncode == 0
+    assert not icono.exists()
 
 
 def _instalacion_simulada(casa: Path) -> Path:
@@ -177,6 +211,8 @@ def test_instalar_y_desinstalar_de_verdad(tmp_path):
     assert arbol["toplevel"][0]["uuid"] == "perfilador-submenu"
     desktop = casa / ".local" / "share" / "applications" / "perfilador.desktop"
     assert f'Exec="{orden}" editor' in desktop.read_text()
+    icono = casa / ".local" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "perfilador.svg"
+    assert icono.read_bytes() == ICONO.read_bytes()
     if shutil.which("desktop-file-validate"):
         assert subprocess.run(["desktop-file-validate", str(desktop)]).returncode == 0
     perfil = casa / ".config" / "perfilador" / "perfiles" / "cliente1.json"
@@ -186,7 +222,7 @@ def test_instalar_y_desinstalar_de_verdad(tmp_path):
     assert not accion.exists()
     assert not (casa / ".config" / "nemo" / "actions-tree.json").exists()
     assert not (casa / ".local" / "share" / "perfilador").exists()
-    assert not desktop.exists() and not orden.is_symlink()
+    assert not desktop.exists() and not orden.is_symlink() and not icono.exists()
     assert perfil.exists()
 
 

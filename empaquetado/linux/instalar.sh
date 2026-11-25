@@ -60,6 +60,11 @@ mkdir -p "$APPS"
 plantilla="$(cat "$REPO/empaquetado/linux/perfilador.desktop")"
 printf '%s\n' "${plantilla//@EXEC@/"$ORDEN"}" > "$APPS/perfilador.desktop"
 
+ICONOS="$DATOS/icons/hicolor/scalable/apps"
+echo "→ Icono: $ICONOS/perfilador.svg"
+mkdir -p "$ICONOS"
+cp "$REPO/empaquetado/linux/perfilador.svg" "$ICONOS/perfilador.svg"
+
 echo "→ Acciones de Nemo"
 "$ORDEN" acciones instalar
 

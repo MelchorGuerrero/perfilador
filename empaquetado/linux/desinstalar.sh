@@ -40,6 +40,7 @@ else
 fi
 
 rm -f "$DATOS/applications/perfilador.desktop"
+rm -f "$DATOS/icons/hicolor/scalable/apps/perfilador.svg"
 if (( es_nuestra )); then
   rm -f "$ORDEN"
 fi

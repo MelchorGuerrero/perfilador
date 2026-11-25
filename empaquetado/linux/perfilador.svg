@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <title>Perfilador</title>
+  <defs>
+    <clipPath id="disco"><circle cx="70" cy="70" r="33"/></clipPath>
+  </defs>
+  <rect width="140" height="140" rx="30" fill="#1f2a44"/>
+  <g fill="none" stroke-width="14">
+    <path d="M116 70 A46 46 0 0 1 93 109.8" stroke="#ef4444"/>
+    <path d="M93 109.8 A46 46 0 0 1 47 109.8" stroke="#f59e0b"/>
+    <path d="M47 109.8 A46 46 0 0 1 24 70" stroke="#84cc16"/>
+    <path d="M24 70 A46 46 0 0 1 47 30.2" stroke="#06b6d4"/>
+    <path d="M47 30.2 A46 46 0 0 1 93 30.2" stroke="#6366f1"/>
+    <path d="M93 30.2 A46 46 0 0 1 116 70" stroke="#ec4899"/>
+  </g>
+  <circle cx="70" cy="70" r="33" fill="#2c3e63"/>
+  <g clip-path="url(#disco)">
+    <g transform="translate(70,78) scale(0.72) translate(-70,-67)">
+      <rect x="57" y="30" width="26" height="30" rx="11" fill="#f4efe6"/>
+      <rect x="62" y="54" width="16" height="16" fill="#f4efe6"/>
+      <path d="M55 38 Q55 22 70 22 Q85 22 85 38 Z" fill="#ff8a3d"/>
+      <rect x="54" y="35" width="32" height="7" rx="3.5" fill="#ff8a3d" stroke="#2c3e63" stroke-width="1.5"/>
+      <path d="M32 112 Q32 80 58 74 Q70 84 82 74 Q108 80 108 112 Z" fill="#2dd4bf"/>
+      <path d="M58 75 Q70 90 82 75" fill="none" stroke="#2c3e63" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
