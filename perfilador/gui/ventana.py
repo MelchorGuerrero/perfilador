@@ -144,6 +144,7 @@ class VentanaPrincipal(QMainWindow):
             p = perfiles.cargar(nombre)
         except PerfilError as e:
             self._avisar(str(e))
+            self._seleccionar_sin_eventos(self._actual)
             return
         self._actual, self._guardado = nombre, p
         self.formulario.set_perfil(p)
@@ -204,10 +205,24 @@ class VentanaPrincipal(QMainWindow):
         if not self.sucio():
             return True
         decision = self._preguntar_descartar()
-        return decision == "descartar" or (decision == "guardar" and self.guardar())
+        if decision == "descartar":
+            return True
+        if decision == "guardar":
+            if self.guardar():
+                return True
+            self._avisar("Corrige los errores antes de guardar.")
+        return False
+
+    def _salir_confirmado(self) -> bool:
+        """Como _puede_salir_del_actual, pero tras confirmar deja el perfil como no sucio
+        para que la recarga de la lista no vuelva a preguntar."""
+        if not self._puede_salir_del_actual():
+            return False
+        self._actual = self._guardado = None
+        return True
 
     def nuevo(self) -> None:
-        if not self._puede_salir_del_actual():
+        if not self._salir_confirmado():
             return
         p = Perfil(perfiles.nombre_libre("perfil nuevo"))
         perfiles.guardar(p)
@@ -216,21 +231,23 @@ class VentanaPrincipal(QMainWindow):
         self._recargar_lista(elegir=p.nombre)
 
     def duplicar(self) -> None:
-        if not self._actual or not self._puede_salir_del_actual():
+        if not self._actual:
             return
-        copia = perfiles.duplicar(self._actual)
+        origen = self._actual
+        if not self._salir_confirmado():
+            return
+        copia = perfiles.duplicar(origen)
         self._sincronizar_acciones()
-        self._actual = None
         self._recargar_lista(elegir=copia.nombre)
 
     def borrar(self) -> None:
         if not self._actual or not self._confirmar(f"¿Borrar el perfil «{self._actual}»?"):
             return
         perfiles.borrar(self._actual)
-        self._sincronizar_acciones()
         self._actual = self._guardado = None
         if not perfiles.listar():
             perfiles.guardar(Perfil("cliente1"))
+        self._sincronizar_acciones()
         self._recargar_lista(elegir=None)
 
     def exportar(self) -> None:
@@ -244,8 +261,6 @@ class VentanaPrincipal(QMainWindow):
                 self._avisar(str(e))
 
     def importar(self) -> None:
-        if not self._puede_salir_del_actual():
-            return
         ruta = self._pedir_ruta_importar()
         if not ruta:
             return
@@ -260,13 +275,14 @@ class VentanaPrincipal(QMainWindow):
                 return
             if decision == "renombrar":
                 p.nombre = perfiles.nombre_libre(p.nombre)
+        if not self._salir_confirmado():
+            return
         try:
             perfiles.guardar(p)
         except PerfilError as e:
             self._avisar(f"El perfil importado no es válido: {e.errores or e}")
             return
         self._sincronizar_acciones()
-        self._actual = None
         self._recargar_lista(elegir=p.nombre)
 
     def closeEvent(self, e):

@@ -137,3 +137,78 @@ def test_cerrar_con_cambios_pregunta(ventana, monkeypatch):
     assert not ventana.close()
     monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "descartar")
     assert ventana.close()
+
+
+def _contar_preguntas(v, monkeypatch, decision="descartar"):
+    n = []
+    monkeypatch.setattr(v, "_preguntar_descartar", lambda: (n.append(1), decision)[1])
+    return n
+
+
+def test_nuevo_pregunta_una_sola_vez(ventana, monkeypatch):
+    ventana.formulario.dpi.setValue(300)
+    n = _contar_preguntas(ventana, monkeypatch)
+    ventana.nuevo()
+    assert len(n) == 1
+    assert ventana.formulario.perfil().nombre == "perfil nuevo"
+
+
+def test_duplicar_pregunta_una_sola_vez(ventana, monkeypatch):
+    ventana.formulario.dpi.setValue(300)
+    n = _contar_preguntas(ventana, monkeypatch)
+    ventana.duplicar()
+    assert len(n) == 1
+    assert ventana.formulario.perfil().nombre == "a copia"
+
+
+def test_importar_pregunta_una_sola_vez(ventana, monkeypatch, tmp_path):
+    destino = tmp_path / "a.json"
+    perfiles.exportar("a", destino)
+    ventana.formulario.dpi.setValue(300)
+    n = _contar_preguntas(ventana, monkeypatch)
+    monkeypatch.setattr(ventana, "_pedir_ruta_importar", lambda: destino)
+    monkeypatch.setattr(ventana, "_preguntar_reemplazo", lambda nombre: "renombrar")
+    ventana.importar()
+    assert len(n) == 1
+    assert ventana.formulario.perfil().nombre == "a 2"
+
+
+def test_importar_selector_cancelado_no_pregunta(ventana, monkeypatch):
+    ventana.formulario.dpi.setValue(300)
+    n = _contar_preguntas(ventana, monkeypatch)
+    monkeypatch.setattr(ventana, "_pedir_ruta_importar", lambda: None)
+    ventana.importar()
+    assert n == []
+    assert ventana.sucio()
+
+
+def test_perfil_danado_mantiene_seleccion(ventana):
+    from perfilador import rutas
+    (rutas.perfiles_dir() / "zz.json").write_text("{no es json")
+    ventana._recargar_lista(elegir="a")
+    ventana.lista.setCurrentRow(ventana.lista.count() - 1)
+    assert ventana.lista.currentItem().text() == "a"
+    assert ventana.formulario.perfil().nombre == "a"
+
+
+def test_borrar_el_ultimo_sincroniza_el_recreado(qtbot, monkeypatch, home):
+    perfiles.guardar(Perfil("solo"))
+    v = VentanaPrincipal()
+    _sin_dialogos(v, monkeypatch)
+    qtbot.addWidget(v)
+    monkeypatch.setattr(v, "_confirmar", lambda texto: True)
+    v.borrar()
+    assert perfiles.listar() == ["cliente1"]
+    servicios = home.parent / "Services"
+    assert (servicios / "Perfilador - cliente1.workflow").is_dir()
+    assert not (servicios / "Perfilador - solo.workflow").exists()
+
+
+def test_cerrar_guardando_con_errores_avisa(ventana, monkeypatch):
+    ventana.show()
+    ventana.formulario.relleno.setText("rojo")
+    avisos = []
+    monkeypatch.setattr(ventana, "_preguntar_descartar", lambda: "guardar")
+    monkeypatch.setattr(ventana, "_avisar", lambda t: avisos.append(t))
+    assert not ventana.close()
+    assert len(avisos) == 1
