@@ -427,3 +427,28 @@ def test_dialogo_de_desinstalar(ventana_mac, monkeypatch, boton, marcar, esperad
         return 0
     monkeypatch.setattr(QMessageBox, "exec", exec_falso)
     assert ventana_mac._preguntar_desinstalar() is esperado
+
+
+def test_boton_despliega_y_pliega_la_vista_previa(ventana, qtbot):
+    # En macOS el asa del divisor no se ve y queda en el borde de la ventana: hace falta
+    # una forma de abrir la vista previa que no dependa de arrastrarla.
+    ventana.show()
+    qtbot.waitExposed(ventana)
+    div = ventana.division_vertical
+    boton = ventana.boton_previa
+    assert boton.isVisible() and not boton.isChecked()
+    boton.click()
+    assert div.sizes()[1] > 0 and boton.isChecked()
+    boton.click()
+    assert div.sizes()[1] == 0 and not boton.isChecked()
+
+
+def test_boton_de_vista_previa_sigue_al_divisor(ventana, qtbot, tmp_path):
+    ventana.show()
+    qtbot.waitExposed(ventana)
+    div = ventana.division_vertical
+    ventana.previa.set_imagen(tmp_path / "foto.jpg")
+    assert ventana.boton_previa.isChecked()
+    div.moveSplitter(div.height(), 1)          # arrastrar el asa hasta el borde
+    assert div.sizes()[1] == 0
+    assert not ventana.boton_previa.isChecked()

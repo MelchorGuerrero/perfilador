@@ -47,8 +47,14 @@ class VentanaPrincipal(QMainWindow):
         desplazable = QScrollArea()
         desplazable.setWidgetResizable(True)
         desplazable.setWidget(self.formulario)
+        # Botón siempre visible para abrir o cerrar la vista previa: en macOS el asa del
+        # divisor no se dibuja y, colapsada, queda en el borde inferior de la ventana, donde
+        # arrastrar redimensiona la ventana en vez de mover el divisor.
+        self.boton_previa = QPushButton("Vista previa")
+        self.boton_previa.setCheckable(True)
         der = QVBoxLayout()
         cab = QHBoxLayout()
+        cab.addWidget(self.boton_previa)
         cab.addStretch(1)
         cab.addWidget(self.boton_guardar)
         der.addLayout(cab)
@@ -62,6 +68,8 @@ class VentanaPrincipal(QMainWindow):
         self.division_vertical.setCollapsible(1, True)
         self.division_vertical.setSizes([1, 0])     # sin imagen de muestra: colapsada
         self.previa.imagen_elegida.connect(self._mostrar_previa)
+        self.boton_previa.toggled.connect(self._alternar_previa)
+        self.division_vertical.splitterMoved.connect(self._sincronizar_boton_previa)
         der.addWidget(self.division_vertical, 1)
         panel_der = QWidget()
         panel_der.setLayout(der)
@@ -104,10 +112,23 @@ class VentanaPrincipal(QMainWindow):
 
     def _mostrar_previa(self) -> None:
         """Al elegir una imagen, abre la vista previa si estaba colapsada."""
+        self.boton_previa.setChecked(True)
+
+    def _alternar_previa(self, abrir: bool) -> None:
         tamanos = self.division_vertical.sizes()
-        if tamanos[1] == 0:
-            total = sum(tamanos)
+        total = sum(tamanos)
+        if abrir and tamanos[1] == 0:
             self.division_vertical.setSizes([total // 2, total - total // 2])
+        elif not abrir and tamanos[1] > 0:
+            self.division_vertical.setSizes([total, 0])
+
+    def _sincronizar_boton_previa(self, *_) -> None:
+        """Si el usuario arrastra el asa, el botón refleja si la vista previa está abierta."""
+        abierta = self.division_vertical.sizes()[1] > 0
+        if self.boton_previa.isChecked() != abierta:
+            self.boton_previa.blockSignals(True)
+            self.boton_previa.setChecked(abierta)
+            self.boton_previa.blockSignals(False)
 
     # --- diálogos (se reemplazan en los tests) -------------------------------
     def _confirmar(self, texto: str) -> bool:
