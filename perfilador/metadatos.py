@@ -6,10 +6,13 @@ GPS_IFD = 0x8825
 ORIENTACION = 0x0112
 AUTOR = 0x013B
 COPYRIGHT = 0x8298
+RESOLUCION_X = 0x011A
+RESOLUCION_Y = 0x011B
+UNIDAD_RESOLUCION = 0x0128
 
 
 def preparar_exif(original: Image.Exif, modo: str, autor: str | None,
-                  copyright: str | None) -> bytes | None:
+                  copyright: str | None, dpi: int | None = None) -> bytes | None:
     """Bytes EXIF a escribir, o None si no hay nada que escribir."""
     if modo == "quitar_todo":
         exif = Image.Exif()
@@ -20,6 +23,10 @@ def preparar_exif(original: Image.Exif, modo: str, autor: str | None,
             del exif[GPS_IFD]
         if ORIENTACION in exif:
             exif[ORIENTACION] = 1   # los píxeles ya van girados
+        if dpi:
+            exif[RESOLUCION_X] = float(dpi)
+            exif[RESOLUCION_Y] = float(dpi)
+            exif[UNIDAD_RESOLUCION] = 2  # pulgadas
     # EXIF «ASCII» no admite tildes ni ©: se escribe UTF-8, como hacen exiftool y macOS.
     if autor:
         exif[AUTOR] = autor.encode("utf-8")

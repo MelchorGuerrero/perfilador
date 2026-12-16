@@ -26,6 +26,22 @@ def test_tamano_dpi_y_formato(tmp_path):
     assert tuple(round(v) for v in img.info["dpi"]) == (300, 300)
 
 
+@pytest.mark.parametrize("modo", ["conservar", "quitar_gps"])
+@pytest.mark.parametrize("formato,extension", [("jpeg", "jpg"), ("png", "png"),
+                                               ("tiff", "tif")])
+def test_dpi_actualiza_resolucion_exif_original(tmp_path, modo, formato, extension):
+    exif = Image.Exif()
+    exif[0x010F] = "Canon"
+    exif[0x011A], exif[0x011B], exif[0x0128] = 72.0, 72.0, 2
+    src = foto(tmp_path / "original.jpg", exif=exif, dpi=(72, 72))
+    perfil = Perfil("p", formato=formato, dpi=300, metadatos=modo)
+    salida = _abrir(imagen.procesar_imagen(perfil, src, tmp_path / f"salida.{extension}"))
+    assert tuple(round(v) for v in salida.info["dpi"]) == (300, 300)
+    assert (salida.getexif()[0x011A], salida.getexif()[0x011B],
+            salida.getexif()[0x0128]) == (300, 300, 2)
+    assert salida.getexif()[0x010F] == "Canon"
+
+
 def test_icc_incrustado_es_el_del_perfil(tmp_path, icc_adobe):
     src = foto(tmp_path / "a.png")
     out = imagen.procesar_imagen(Perfil("p", formato="png", icc=icc_adobe), src,

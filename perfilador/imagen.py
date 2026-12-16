@@ -263,13 +263,16 @@ def procesar_imagen(perfil: Perfil, origen: Path, destino: Path) -> Path:
         img, icc = transformar(perfil, a)
     except Exception as e:  # noqa: BLE001
         raise ImagenError(f"No se pudo transformar: {e}") from e
-    exif = metadatos.preparar_exif(a.exif, perfil.metadatos, perfil.autor, perfil.copyright)
+    dpi = dpi_efectivo(perfil, a)
+    dpi_exif = dpi if perfil.formato in ("jpeg", "png", "tiff") else None
+    exif = metadatos.preparar_exif(a.exif, perfil.metadatos, perfil.autor, perfil.copyright,
+                                  dpi_exif)
     xmp = metadatos.preparar_xmp(a.info, perfil.metadatos)
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_name(f".{destino.name}.{os.getpid()}.tmp")
     try:
-        codificar(img, perfil, tmp, exif, xmp, icc, dpi_efectivo(perfil, a))
+        codificar(img, perfil, tmp, exif, xmp, icc, dpi)
         os.replace(tmp, destino)
     except Exception as e:  # noqa: BLE001
         tmp.unlink(missing_ok=True)
